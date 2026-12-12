@@ -28,7 +28,7 @@ export function getApiBaseUrl(): string {
   if (configured !== undefined) {
     return configured.trim().replace(/\/+$/, '');
   }
-  return 'http://localhost:8000';
+  return process.env.NODE_ENV === 'development' ? 'http://localhost:8000' : '';
 }
 
 export function getAuthToken(): string | null {
@@ -91,10 +91,13 @@ export function extractApiError(payload: unknown, status: number, fallback: stri
 }
 
 export function isFirebaseClientConfigured(): boolean {
-  const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
-  if (!apiKey) return false;
-  if (apiKey.startsWith('AIzaSy_FALLBACK_') || apiKey.startsWith('AIzaSy_TEST_')) return false;
-  return true;
+  const requiredConfig = [
+    process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+    process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+    process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  ];
+  return requiredConfig.every((value) => Boolean(value?.trim()) && !value.includes('REPLACE_ME'));
 }
 
 export function formatFirebaseAuthError(err: unknown): string {
@@ -110,6 +113,8 @@ export function formatFirebaseAuthError(err: unknown): string {
       case 'auth/invalid-api-key':
       case 'auth/configuration-not-found':
         return 'Google sign-in is not configured in this environment. Sign in with email and password instead.';
+      case 'auth/operation-not-allowed':
+        return 'Google sign-in is disabled for this Firebase project. Enable the Google provider in Firebase Authentication settings.';
       case 'auth/unauthorized-domain':
         return 'This domain is not authorized for Google sign-in. Use email and password or authorize the domain in Firebase.';
       case 'auth/network-request-failed':

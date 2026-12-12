@@ -148,6 +148,10 @@ export default function LoginPage() {
       setError('Google Sign-In requires Firebase web credentials in your environment. Use email and password login below.');
       return;
     }
+    if (!getApiBaseUrl()) {
+      setError('Google Sign-In requires NEXT_PUBLIC_API_URL to point to the FastAPI backend.');
+      return;
+    }
 
     setSignInMethod('google');
     setError('');
@@ -157,9 +161,6 @@ export default function LoginPage() {
       const result = await signInWithPopup(auth, provider);
       const idToken = await result.user.getIdToken();
       const apiBase = getApiBaseUrl();
-      if (!apiBase) {
-        throw new Error('Google Sign-In verification requires the FastAPI backend URL.');
-      }
 
       const loginResponse = await fetch(`${apiBase}/api/auth/google`, {
         method: 'POST',

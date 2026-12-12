@@ -158,6 +158,10 @@ export default function SignupPage() {
       setError('Google Sign-Up requires Firebase web credentials in your environment. Create an account with email below.');
       return;
     }
+    if (!getApiBaseUrl()) {
+      setError('Google Sign-Up requires NEXT_PUBLIC_API_URL to point to the FastAPI backend.');
+      return;
+    }
 
     setMethod('google');
     setError('');
@@ -167,9 +171,6 @@ export default function SignupPage() {
       const result = await signInWithPopup(auth, provider);
       const idToken = await result.user.getIdToken();
       const apiBase = getApiBaseUrl();
-      if (!apiBase) {
-        throw new Error('Google Sign-Up verification requires the FastAPI backend URL.');
-      }
 
       const loginResponse = await fetch(`${apiBase}/api/auth/google`, {
         method: 'POST',
