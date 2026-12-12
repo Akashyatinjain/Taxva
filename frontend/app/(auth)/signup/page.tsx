@@ -1,15 +1,15 @@
-"use client";
+'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Loader2, ArrowRight } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { ArrowLeft, ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { Logo } from '@/components/Logo';
 import { AuthBrandPanel } from '@/components/AuthBrandPanel';
+import { Alert, Button, Card, FormField, Input } from '@/components/ui';
 import { postAuthDestination } from '@/lib/auth-navigation';
 import { auth } from '@/lib/firebase';
-import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
 
 export default function SignupPage() {
   const router = useRouter();
@@ -19,12 +19,12 @@ export default function SignupPage() {
     email: '',
     password: '',
   });
-  const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [method, setMethod] = useState<'email' | 'google' | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
     router.prefetch(postAuthDestination(new URLSearchParams(window.location.search).get('redirect')));
-    // Pre-warm backend API to wake up cold starts (e.g. Render/Serverless)
     const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
     fetch(`${API_URL}/health`, { method: 'GET' }).catch(() => {});
   }, [router]);
@@ -37,26 +37,28 @@ export default function SignupPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    if (formData.password.length < 8) {
+      setError('Password must be at least 8 characters long.');
+      return;
+    }
+
+    setMethod('email');
     setError('');
 
     try {
       const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-      
+
       const response = await fetch(`${API_URL}/api/auth/register`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData),
       });
 
       if (!response.ok) {
-        const errorData = await response.json();
+        const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.detail || 'Failed to register');
       }
 
-      // Automatically log them in after registration
       const loginResponse = await fetch(`${API_URL}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -84,111 +86,116 @@ export default function SignupPage() {
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Registration failed');
     } finally {
-      setLoading(false);
+      setMethod(null);
+    }
+  };
+
+  const handleGoogleSignUp = async () => {
+    setMethod('google');
+    setError('');
+    try {
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      const result = await signInWithPopup(auth, provider);
+      const idToken = await result.user.getIdToken();
+      const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+
+      const loginResponse = await fetch(`${API_URL}/api/auth/google`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id_token: idToken }),
+      });
+
+      if (loginResponse.ok) {
+        const data = await loginResponse.json();
+        localStorage.setItem('access_token', data.access_token);
+        if (data.user?.full_name) {
+          localStorage.setItem('verified_name', data.user.full_name);
+        }
+        if (data.user?.email) {
+          localStorage.setItem('user_email', data.user.email);
+        }
+        router.push(getDestination());
+      } else {
+        const errJson = await loginResponse.json().catch(() => ({}));
+        throw new Error(errJson.detail || 'Failed to sign up with Google.');
+      }
+    } catch (err) {
+      console.error(err);
+      setError(err instanceof Error ? err.message : 'Google sign-up failed. Please try again.');
+    } finally {
+      setMethod(null);
     }
   };
 
   return (
-    <div className="min-h-screen flex">
+    <div className="flex min-h-screen bg-[#F5F7FA] text-[#092645]">
       <AuthBrandPanel />
 
-      {/* Right form */}
-      <div className="flex-1 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-16 xl:px-20 bg-background">
-        <div className="lg:hidden mb-8 flex justify-center">
-          <Logo />
+      <main className="flex flex-1 flex-col justify-between px-4 py-8 sm:px-8 lg:px-14 xl:px-20">
+        <div className="flex items-center justify-between">
+          <div className="lg:hidden">
+            <Logo size="sm" />
+          </div>
+          <Link
+            href="/"
+            className="ml-auto inline-flex min-h-[40px] items-center gap-1.5 text-xs font-semibold text-[#475569] hover:text-[#092645]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Back to Home</span>
+          </Link>
         </div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mx-auto w-full max-w-[420px]"
-        >
-          <div className="mb-8">
-            <h2 className="text-3xl font-bold text-foreground tracking-tight">Create your account</h2>
-            <p className="mt-2 text-sm text-muted-foreground">
+        <div className="mx-auto my-8 w-full max-w-[440px]">
+          <div className="mb-6">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#9A4A07]">Get started free</p>
+            <h1 className="mt-1 font-heading text-2xl font-extrabold tracking-tight text-[#092645] sm:text-3xl">
+              Create your account
+            </h1>
+            <p className="mt-1.5 text-sm text-[#475569]">
               Already have an account?{' '}
-              <Link href="/login" className="font-semibold text-primary hover:text-primary/80 transition-colors">
+              <Link href="/login" className="font-semibold text-[#092645] underline-offset-4 hover:underline">
                 Log in
               </Link>
             </p>
           </div>
 
-          <div className="card-elevated p-8">
+          <Card className="space-y-5 p-6 sm:p-7">
+            {error && (
+              <Alert variant="error" title="Registration unsuccessful">
+                {error}
+              </Alert>
+            )}
+
             <button
               type="button"
-              onClick={async () => {
-                setLoading(true);
-                try {
-                  const provider = new GoogleAuthProvider();
-                  provider.setCustomParameters({ prompt: 'select_account' });
-                  const result = await signInWithPopup(auth, provider);
-                  
-                  // Firebase provides the user object
-                  const user = result.user;
-                  const idToken = await user.getIdToken();
-                  
-                  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-                    
-                  const loginResponse = await fetch(`${API_URL}/api/auth/google`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ 
-                      id_token: idToken 
-                    }),
-                  });
-                  
-                  if (loginResponse.ok) {
-                    const data = await loginResponse.json();
-                    localStorage.setItem('access_token', data.access_token);
-                    if (data.user?.full_name) {
-                      localStorage.setItem('verified_name', data.user.full_name);
-                    }
-                    if (data.user?.email) {
-                      localStorage.setItem('user_email', data.user.email);
-                    }
-                    router.push(getDestination());
-                  } else {
-                    throw new Error('Failed to login with Google on backend');
-                  }
-                } catch (err) {
-                  console.error(err);
-                  setError('Google sign up failed. Try again.');
-                } finally {
-                  setLoading(false);
-                }
-              }}
-              className="w-full flex justify-center items-center gap-3 bg-white border border-border rounded-xl text-foreground font-medium py-3 text-sm hover:bg-muted hover:border-primary/20 transition-all shadow-sm mb-6"
+              disabled={method !== null}
+              onClick={handleGoogleSignUp}
+              className="flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-3 rounded-lg border border-[#E2E8F0] bg-white px-4 py-2.5 text-sm font-semibold text-[#092645] shadow-2xs transition-colors hover:bg-[#F5F7FA] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <svg className="w-5 h-5" viewBox="0 0 24 24">
+              <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                 <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
                 <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
                 <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
                 <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
               </svg>
-              Sign up with Google
+              <span>{method === 'google' ? 'Creating account…' : 'Sign up with Google'}</span>
             </button>
 
-            <div className="relative py-3 mb-6">
+            <div className="relative py-1">
               <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-border" />
+                <div className="w-full border-t border-[#E2E8F0]" />
               </div>
               <div className="relative flex justify-center">
-                <span className="bg-background px-4 text-muted-foreground text-xs uppercase tracking-wider font-medium">Or continue with email</span>
+                <span className="bg-white px-3 text-xs font-semibold uppercase tracking-wider text-[#64748B]">
+                  Or with email
+                </span>
               </div>
             </div>
 
-            <form className="space-y-5" onSubmit={handleSubmit}>
-              {error && (
-                <div className="bg-red-50 border border-red-200 text-red-600 text-sm p-3 rounded-xl">
-                  {error}
-                </div>
-              )}
-
-              <div>
-                <label htmlFor="full_name" className="block text-sm font-semibold text-foreground mb-1.5">
-                  Full Name
-                </label>
-                <input
+            <form className="space-y-4" onSubmit={handleSubmit}>
+              <FormField label="Full Name" htmlFor="full_name" required>
+                <Input
                   id="full_name"
                   name="full_name"
                   type="text"
@@ -196,16 +203,12 @@ export default function SignupPage() {
                   required
                   value={formData.full_name}
                   onChange={handleChange}
-                  className="input-field"
-                  placeholder="John Doe"
+                  placeholder="Aarav Sharma"
                 />
-              </div>
+              </FormField>
 
-              <div>
-                <label htmlFor="email" className="block text-sm font-semibold text-foreground mb-1.5">
-                  Email address
-                </label>
-                <input
+              <FormField label="Email address" htmlFor="email" required>
+                <Input
                   id="email"
                   name="email"
                   type="email"
@@ -213,45 +216,65 @@ export default function SignupPage() {
                   required
                   value={formData.email}
                   onChange={handleChange}
-                  className="input-field"
-                  placeholder="john@example.com"
+                  placeholder="name@example.com"
                 />
-              </div>
+              </FormField>
 
-              <div>
-                <label htmlFor="password" className="block text-sm font-semibold text-foreground mb-1.5">
-                  Password
-                </label>
-                <input
+              <FormField label="Password" htmlFor="password" hint="Use at least 8 characters." required>
+                <Input
                   id="password"
                   name="password"
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   autoComplete="new-password"
                   required
+                  minLength={8}
                   value={formData.password}
                   onChange={handleChange}
-                  className="input-field"
-                  placeholder="Min. 8 characters"
+                  placeholder="Minimum 8 characters"
+                  trailingElement={
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="grid size-9 cursor-pointer place-items-center rounded-md text-[#64748B] hover:bg-[#F5F7FA] hover:text-[#092645]"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                    </button>
+                  }
                 />
-              </div>
+              </FormField>
 
-              <button
+              <Button
                 type="submit"
-                disabled={loading}
-                className="btn-primary w-full py-3.5 disabled:opacity-70"
+                variant="primary"
+                loading={method === 'email'}
+                loadingText="Creating account…"
+                disabled={method !== null}
+                className="w-full"
               >
-                {loading ? (
-                  <Loader2 className="animate-spin h-5 w-5" />
-                ) : (
-                  <>
-                    Create Account <ArrowRight className="h-4 w-4" />
-                  </>
-                )}
-              </button>
+                <span>Create Account</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Button>
             </form>
-          </div>
-        </motion.div>
-      </div>
+          </Card>
+
+          <p className="mt-4 text-center text-xs leading-relaxed text-[#64748B]">
+            By creating an account, you agree to TAXVA&apos;s{' '}
+            <Link href="/terms" className="font-semibold text-[#092645] underline">
+              Terms
+            </Link>{' '}
+            and{' '}
+            <Link href="/privacy" className="font-semibold text-[#092645] underline">
+              Privacy Policy
+            </Link>
+            .
+          </p>
+        </div>
+
+        <p className="text-center text-xs text-[#64748B] lg:text-left">
+          Protected by encrypted HTTPS transport &amp; JWT session authentication.
+        </p>
+      </main>
     </div>
   );
 }

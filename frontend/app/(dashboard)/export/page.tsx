@@ -1,24 +1,24 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
-  Download,
-  FileJson,
+  Activity,
+  Check,
   CheckCircle2,
-  AlertCircle,
+  Download,
+  ExternalLink,
+  FileJson,
+  Printer,
+  Send,
   ShieldCheck,
   Zap,
-  Send,
-  Loader2,
-  Check,
-  Printer,
-  ExternalLink,
-  Activity
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import Link from 'next/link';
 import { CURRENT_ASSESSMENT_YEAR } from '@/lib/assessmentYear';
 import { fetchFilingStatus } from '@/lib/filing-status';
+import { ITR_FILING_STEPS } from '@/lib/filing-steps';
+import { useStorageItem } from '@/lib/format';
+import { Alert, Badge, Button, Card, Input, PageHeader, Skeleton, Stepper, Toast, type ToastMessage } from '@/components/ui';
 
 interface AckDetails {
   ack_number: string;
@@ -29,18 +29,23 @@ interface AckDetails {
 
 export default function ExportPage() {
   const [downloadStatus, setDownloadStatus] = useState<'idle' | 'downloading' | 'done'>('idle');
-  const [efileStatus, setEfileStatus] = useState<'checking' | 'unavailable' | 'idle' | 'submitting' | 'everify_pending' | 'verified'>('checking');
+  const [efileStatus, setEfileStatus] = useState<
+    'checking' | 'unavailable' | 'idle' | 'submitting' | 'everify_pending' | 'verified'
+  >('checking');
   const [statusCheck, setStatusCheck] = useState(0);
   const [everifyOtp, setEverifyOtp] = useState('');
   const [isEverifying, setIsEverifying] = useState(false);
   const [everifyDeadline, setEverifyDeadline] = useState('');
   const [ackDetails, setAckDetails] = useState<AckDetails | null>(null);
   const [errorMessage, setErrorMessage] = useState('');
-  const [isSimulated, setIsSimulated] = useState(() => (typeof window !== 'undefined' ? localStorage.getItem('is_simulated_filing') === 'true' : false));
+  const [filingSimulated, setFilingSimulated] = useState<boolean | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
 
-  // Taxpayer details from local storage
-  const [pan] = useState(() => (typeof window !== 'undefined' ? localStorage.getItem('verified_pan') || '' : ''));
-  const [name] = useState(() => (typeof window !== 'undefined' ? localStorage.getItem('verified_name') || 'Taxpayer' : 'Taxpayer'));
+  const storedSimFlag = useStorageItem('is_simulated_filing') === 'true';
+  const pan = useStorageItem('verified_pan');
+  const name = useStorageItem('verified_name', 'Taxpayer') || 'Taxpayer';
+  const isSimulated = filingSimulated ?? storedSimFlag;
+
   const [paymentSuccessTxnid, setPaymentSuccessTxnid] = useState<string | null>();
   const [paymentCheckFailed, setPaymentCheckFailed] = useState(false);
 
@@ -82,14 +87,18 @@ export default function ExportPage() {
           return;
         }
 
-        setIsSimulated(filing.simulated);
+        setFilingSimulated(filing.simulated);
         setEverifyDeadline(filing.verification_deadline || '');
         if (filing.acknowledgement_number) {
           setAckDetails({
             ack_number: filing.acknowledgement_number,
             date: filing.date_of_filing || 'Unavailable',
             form: 'ITR-1 (Sahaj)',
-            status: filing.simulated ? 'Demo filing' : filing.status === 'verified' ? 'Filed & e-Verified' : 'e-Verification Pending',
+            status: filing.simulated
+              ? 'Demo filing'
+              : filing.status === 'verified'
+              ? 'Filed & e-Verified'
+              : 'e-Verification Pending',
           });
         }
         setEfileStatus(filing.status === 'verified' ? 'verified' : 'everify_pending');
@@ -100,7 +109,6 @@ export default function ExportPage() {
     return () => controller.abort();
   }, [statusCheck]);
 
-  // 1. Direct 1-Click E-Filing via Sandbox API
   const handleDirectEfile = async () => {
     setEfileStatus('submitting');
     setErrorMessage('');
@@ -113,17 +121,17 @@ export default function ExportPage() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           assessment_year: CURRENT_ASSESSMENT_YEAR,
-          bank_account_id: 'PRIMARY_REFUND_ACC'
-        })
+          bank_account_id: 'PRIMARY_REFUND_ACC',
+        }),
       });
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setErrorMessage(data.detail || 'ITR submission failed. Please check your return and retry.');
+        setErrorMessage(data.detail || 'ITR submission failed. Check your return and retry.');
         setEfileStatus('idle');
         return;
       }
@@ -131,17 +139,15 @@ export default function ExportPage() {
       setEfileStatus('checking');
       setStatusCheck((previous) => previous + 1);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Network error during filing submission. Please retry.';
-      setErrorMessage(msg);
+      setErrorMessage(err instanceof Error ? err.message : 'Network error during submission. Please retry.');
       setEfileStatus('checking');
       setStatusCheck((previous) => previous + 1);
     }
   };
 
-  // 2. Submit Aadhaar OTP for e-Verification (Phase 4)
   const handleEverifySubmit = async () => {
     if (!everifyOtp || everifyOtp.trim().length !== 6) {
-      setErrorMessage('Please enter a valid 6-digit Aadhaar OTP to complete e-verification.');
+      setErrorMessage('Enter a valid 6-digit Aadhaar OTP to complete e-verification.');
       return;
     }
 
@@ -156,19 +162,19 @@ export default function ExportPage() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           otp: everifyOtp.trim(),
           acknowledgement_number: ackDetails?.ack_number,
           pan_number: pan || undefined,
-          assessment_year: CURRENT_ASSESSMENT_YEAR
-        })
+          assessment_year: CURRENT_ASSESSMENT_YEAR,
+        }),
       });
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.filing_status !== 'verified') {
-        setErrorMessage(data.detail || 'e-Verification failed. Please check the OTP and retry.');
+        setErrorMessage(data.detail || 'e-Verification failed. Verify the OTP and retry.');
         setIsEverifying(false);
         return;
       }
@@ -176,8 +182,7 @@ export default function ExportPage() {
       setEfileStatus('checking');
       setStatusCheck((previous) => previous + 1);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Network error during e-verification.';
-      setErrorMessage(msg);
+      setErrorMessage(err instanceof Error ? err.message : 'Network error during e-verification.');
     } finally {
       setIsEverifying(false);
     }
@@ -192,41 +197,44 @@ export default function ExportPage() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
+          Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ pan_number: pan })
+        body: JSON.stringify({ pan_number: pan }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setErrorMessage(data.detail || 'Failed to resend Aadhaar OTP. Please try again.');
+        setErrorMessage(data.detail || 'Failed to resend Aadhaar OTP.');
       } else {
-        alert('Aadhaar OTP resent successfully to your registered mobile number.');
+        setToast({
+          id: String(Date.now()),
+          type: 'success',
+          message: 'Aadhaar OTP requested for your registered mobile number.',
+        });
       }
     } catch {
       setErrorMessage('Failed to connect to OTP service.');
     }
   };
 
-  // 3. Download JSON for manual offline filing
   const handleDownload = async () => {
     setDownloadStatus('downloading');
+    setErrorMessage('');
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
       const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
       const res = await fetch(`${API_URL}/api/profile/export-json?assessment_year=${CURRENT_ASSESSMENT_YEAR}`, {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` },
       });
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setDownloadStatus('idle');
-        setErrorMessage(data.detail || 'Failed to export the draft. Check your PAN and tax estimate.');
+        setErrorMessage(data.detail || 'Failed to export the draft JSON. Check your PAN and regime computation.');
         return;
       }
-      const jsonPayload = data;
 
-      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(jsonPayload, null, 2));
+      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(data, null, 2));
       const downloadAnchorNode = document.createElement('a');
       downloadAnchorNode.setAttribute('href', dataStr);
       downloadAnchorNode.setAttribute('download', `ITR-1_AY${CURRENT_ASSESSMENT_YEAR}_${pan || 'TAX'}.json`);
@@ -235,406 +243,356 @@ export default function ExportPage() {
       downloadAnchorNode.remove();
 
       setDownloadStatus('done');
+      setToast({
+        id: String(Date.now()),
+        type: 'success',
+        message: 'ITR-1 draft JSON downloaded.',
+      });
     } catch (e) {
       console.error(e);
       setDownloadStatus('idle');
-      alert('Please upload and review your Form 16 data first.');
+      setErrorMessage('Upload and review your Form 16 data first before exporting JSON.');
     }
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8 pb-20">
-      {/* Step Indicator */}
-      <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-        <span className="flex items-center gap-1 text-emerald-600">
-          <Check className="w-3.5 h-3.5" /> 1. Link PAN
-        </span>
-        <span>&gt;</span>
-        <span className="flex items-center gap-1 text-emerald-600">
-          <Check className="w-3.5 h-3.5" /> 2. Review Deductions
-        </span>
-        <span>&gt;</span>
-        <span className="text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md font-bold">
-          3. File ITR & e-Verify
-        </span>
-      </div>
+    <div className="space-y-6 pb-20">
+      <Stepper steps={ITR_FILING_STEPS} activeStepIndex={5} />
 
-      {/* PayU Payment Success Banner */}
+      <PageHeader
+        breadcrumbs={[
+          { label: 'Dashboard', href: '/dashboard' },
+          { label: 'Checkout', href: '/select-plan' },
+          { label: 'File & Export' },
+        ]}
+        title="Filing options & acknowledgement"
+        subtitle={`Submit your return, download draft ITR-1 JSON, or complete statutory e-verification for AY ${CURRENT_ASSESSMENT_YEAR}.`}
+      />
+
       {paymentSuccessTxnid && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center justify-between gap-3 text-xs text-emerald-900 shadow-2xs">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-            </div>
-            <div>
-              <div className="font-extrabold text-slate-900 flex items-center gap-2">
-                <span>Payment Confirmed via PayU</span>
-                <span className="text-[10px] font-mono bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-bold">
-                  {paymentSuccessTxnid}
-                </span>
-              </div>
-              <span className="text-slate-600">Check the filing status below for submission and e-verification.</span>
-            </div>
+        <Alert
+          variant="success"
+          title="Payment confirmed via PayU"
+          action={<Badge variant="success">Paid · {paymentSuccessTxnid}</Badge>}
+        >
+          Your filing plan payment is verified for AY {CURRENT_ASSESSMENT_YEAR}. Choose a filing or export option below.
+        </Alert>
+      )}
+
+      {efileStatus === 'checking' && (
+        <div role="status" className="space-y-3">
+          <Skeleton className="h-20 w-full" />
+          <div className="grid gap-6 md:grid-cols-2">
+            <Skeleton className="h-56 w-full" />
+            <Skeleton className="h-56 w-full" />
           </div>
-          <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-200/80 text-emerald-900 px-2.5 py-1 rounded-lg">
-            Paid
-          </span>
         </div>
       )}
 
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-          Filing options and status
-        </h1>
-        <p className="text-xs sm:text-sm text-slate-500 mt-1">
-          Check the status of your return for AY {CURRENT_ASSESSMENT_YEAR}.
-        </p>
-      </div>
-
-      {efileStatus === 'checking' && <p role="status">Checking filing status…</p>}
-      {efileStatus === 'unavailable' && <p role="alert">Filing status is unavailable.</p>}
-      {efileStatus === 'submitting' && <p role="status">Submission in progress. Check status again for an acknowledgement.</p>}
       {(efileStatus === 'unavailable' || efileStatus === 'submitting') && (
-        <button type="button" className="font-semibold text-indigo-700 underline" onClick={() => setStatusCheck((previous) => previous + 1)}>
-          Check filing status
-        </button>
+        <Alert
+          variant="info"
+          title={efileStatus === 'submitting' ? 'Submission in progress' : 'Status unavailable'}
+          action={
+            <Button variant="secondary" size="sm" onClick={() => setStatusCheck((prev) => prev + 1)}>
+              Refresh Status
+            </Button>
+          }
+        >
+          {efileStatus === 'submitting'
+            ? 'Your submission is awaiting upstream acknowledgement. Refresh status shortly before retrying.'
+            : 'Unable to fetch live filing status right now.'}
+        </Alert>
       )}
+
       {(efileStatus === 'everify_pending' || efileStatus === 'verified') && !ackDetails && (
-        <p role="alert">An acknowledgement is unavailable. Check the return on the Income Tax portal.</p>
+        <Alert variant="warning">
+          An acknowledgement number is unavailable here. Verify the return status directly on the Income Tax portal.
+        </Alert>
       )}
 
-      {/* PERSISTENT DEMO BANNER */}
       {isSimulated && (
-        <div className="p-4 bg-amber-50 border border-amber-300 rounded-2xl text-amber-900 flex items-start gap-3 shadow-xs">
-          <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-          <div>
-            <h4 className="font-bold text-sm">DEMO DATA, not filed with the Income Tax Department</h4>
-            <p className="text-xs text-amber-700 mt-0.5 leading-relaxed">
-              This filing session is operating in simulation mode. No actual return will be or has been submitted to Income Tax Department servers.
-            </p>
-          </div>
-        </div>
+        <Alert variant="warning" title="DEMO DATA — Not filed with the Income Tax Department">
+          This filing session is running in simulation mode. No live return has been transmitted to Income Tax Department servers.
+        </Alert>
       )}
 
-      {/* ERROR MESSAGE BANNER */}
       {errorMessage && (
-        <div className="p-4 bg-rose-50 border border-rose-300 rounded-2xl text-rose-900 flex items-start justify-between gap-3 shadow-xs">
-          <div className="flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
-            <div>
-              <h4 className="font-bold text-sm">Filing action failed</h4>
-              <p className="text-xs text-rose-700 mt-0.5">{errorMessage}</p>
-            </div>
-          </div>
-          {efileStatus === 'idle' && <button
-            onClick={handleDirectEfile}
-            className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-bold transition-colors shrink-0"
-          >
-            Retry Submission
-          </button>}
-        </div>
+        <Alert
+          variant="error"
+          title="Filing action failed"
+          action={
+            efileStatus === 'idle' ? (
+              <Button variant="danger" size="sm" onClick={handleDirectEfile}>
+                Retry Submission
+              </Button>
+            ) : undefined
+          }
+        >
+          {errorMessage}
+        </Alert>
       )}
 
-      {/* E-VERIFY PENDING STATE (Phase 4: Must e-Verify before Filing is Complete) */}
-      <AnimatePresence>
-        {efileStatus === 'everify_pending' && ackDetails && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="bg-white rounded-3xl border-2 border-indigo-500 p-6 sm:p-8 shadow-xl space-y-6"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
-              <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-                  <ShieldCheck className="w-8 h-8" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full">
-                    Step 2 of 2: Statutory e-Verification Required
-                  </span>
-                  <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">
-                    {isSimulated ? 'Simulated submission · Demo verification pending' : 'Return submitted · e-verification pending'}
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Your return has been transmitted. Under CBDT rules, an ITR is only valid after e-verification within 30 days.
-                  </p>
-                </div>
-              </div>
-
-              <div className="text-right sm:self-center">
-                <span className="text-[11px] text-slate-400 block">Filing Acknowledgement</span>
-                <span className="font-mono text-sm font-extrabold text-indigo-900 bg-indigo-50 px-3 py-1 rounded-lg inline-block mt-0.5">
-                  {ackDetails.ack_number}
-                </span>
-              </div>
-            </div>
-
-            {/* Statutory Deadline Notice */}
-            <div className="p-4 bg-amber-50/80 border border-amber-200 rounded-2xl flex items-start gap-3 text-xs text-amber-900">
-              <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+      {/* E-Verify Pending Card */}
+      {efileStatus === 'everify_pending' && ackDetails && (
+        <Card className="border-2 border-[#092645] p-6 sm:p-8">
+          <div className="flex flex-col justify-between gap-4 border-b border-[#E2E8F0] pb-6 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-4">
+              <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#FFF2E6] text-[#9A4A07]">
+                <ShieldCheck className="h-6 w-6" aria-hidden="true" />
+              </span>
               <div>
-                <strong>30-Day Mandatory Verification Window:</strong>
-                <p className="mt-0.5 leading-relaxed text-amber-800">
-                  Per CBDT Notification No. 5/2022, returns not verified within 30 days ({everifyDeadline ? `by ${everifyDeadline}` : 'within 30 days of submission'}) will be treated as invalid (non-est).
+                <Badge variant="warning">Statutory e-Verification Required</Badge>
+                <h2 className="mt-2 font-heading text-xl font-extrabold text-[#092645]">
+                  {isSimulated ? 'Simulated submission · Demo e-verification pending' : 'Return submitted · e-verification pending'}
+                </h2>
+                <p className="mt-1 text-sm text-[#475569]">
+                  Under CBDT rules, an ITR becomes valid only after e-verification within 30 days of transmission.
                 </p>
               </div>
             </div>
-
-            {/* Aadhaar OTP Input Box */}
-            <div className="max-w-md mx-auto space-y-4 py-2">
-              <label className="text-xs font-bold text-slate-800 block text-center">
-                Enter 6-digit Aadhaar OTP sent to your registered mobile
-              </label>
-              <input
-                type="text"
-                inputMode="numeric"
-                maxLength={6}
-                value={everifyOtp}
-                onChange={(e) => setEverifyOtp(e.target.value.replace(/[^0-9]/g, ''))}
-                placeholder="123456"
-                className="w-full text-center text-2xl font-mono font-bold tracking-[0.5em] py-3.5 border-2 border-indigo-200 rounded-2xl focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 outline-none transition-all placeholder:text-slate-300 placeholder:tracking-widest"
-              />
-
-              <button
-                onClick={handleEverifySubmit}
-                disabled={isEverifying || everifyOtp.length !== 6}
-                className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl font-bold text-sm shadow-md shadow-indigo-600/20 transition-all flex items-center justify-center gap-2"
-              >
-                {isEverifying ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" /> Verifying with ITD...
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="w-4 h-4" /> e-Verify Return with Aadhaar OTP
-                  </>
-                )}
-              </button>
-
-              <div className="flex items-center justify-between text-xs text-slate-500 pt-2 px-1">
-                <span>Didn&apos;t receive Aadhaar OTP?</span>
-                <button
-                  onClick={handleResendEverifyOtp}
-                  className="text-indigo-600 font-bold hover:underline"
-                >
-                  Resend OTP
-                </button>
-              </div>
+            <div className="rounded-lg border border-[#E2E8F0] bg-[#F5F7FA] px-4 py-2.5 text-left sm:text-right">
+              <span className="block text-[11px] text-[#64748B]">Acknowledgement No.</span>
+              <span className="font-mono text-sm font-bold text-[#092645]">{ackDetails.ack_number}</span>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
 
-      {/* VERIFIED SUCCESS RECEIPT STATE (Only shown when status is 'verified') */}
-      <AnimatePresence>
-        {efileStatus === 'verified' && ackDetails && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="bg-white rounded-3xl border-2 border-emerald-500 p-6 sm:p-8 shadow-xl space-y-6"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
-              <div className="flex items-center gap-4">
-                <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
-                  <CheckCircle2 className="w-8 h-8" />
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
-                    {isSimulated ? 'Demo result' : 'E-verification confirmed'}
-                  </span>
-                  <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">
-                    {isSimulated ? 'Demo verification complete' : 'Your return is e-verified'}
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    {isSimulated ? 'This acknowledgement is for a simulated return.' : 'View the acknowledgement for your verified return.'}
-                  </p>
-                </div>
-              </div>
+          <div className="mt-5">
+            <Alert variant="warning" title="30-Day Verification Window">
+              Per CBDT Notification No. 5/2022, verify by{' '}
+              <strong>{everifyDeadline || 'within 30 days of submission'}</strong> to avoid the return being treated as invalid.
+            </Alert>
+          </div>
 
-              <button
-                onClick={() => window.print()}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 flex items-center gap-2 shrink-0 self-start sm:self-auto"
-              >
-                <Printer className="w-4 h-4" /> Print Receipt
+          <div className="mx-auto mt-6 max-w-md space-y-4">
+            <label htmlFor="everify-otp" className="block text-center text-sm font-semibold text-[#092645]">
+              Enter 6-digit Aadhaar OTP sent to your registered mobile
+            </label>
+            <Input
+              id="everify-otp"
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              value={everifyOtp}
+              onChange={(e) => setEverifyOtp(e.target.value.replace(/[^0-9]/g, ''))}
+              placeholder="123456"
+              className="text-center font-mono text-xl font-bold tracking-[0.4em]"
+            />
+
+            <Button
+              variant="primary"
+              loading={isEverifying}
+              loadingText="Verifying with ITD…"
+              disabled={everifyOtp.length !== 6}
+              onClick={handleEverifySubmit}
+              className="w-full"
+            >
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              <span>e-Verify Return with Aadhaar OTP</span>
+            </Button>
+
+            <div className="flex items-center justify-between text-xs text-[#64748B]">
+              <span>Did not receive the OTP?</span>
+              <button type="button" onClick={handleResendEverifyOtp} className="cursor-pointer font-semibold text-[#092645] underline">
+                Resend OTP
               </button>
             </div>
-
-            {/* Acknowledgement Table */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-5 bg-slate-50 rounded-2xl border border-slate-200/80 text-xs">
-              <div>
-                <span className="text-slate-400 block">Taxpayer Name</span>
-                <span className="font-bold text-slate-800 text-sm mt-0.5 block">{name}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block">PAN Number</span>
-                <span className="font-mono font-bold text-slate-800 text-sm mt-0.5 block">
-                  {pan || 'Not Specified'}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-400 block">Assessment Year</span>
-                <span className="font-bold text-slate-800 text-sm mt-0.5 block">{CURRENT_ASSESSMENT_YEAR}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block">Filing Status</span>
-                <span className="font-bold text-emerald-600 text-sm mt-0.5 block flex items-center gap-1">
-                  <Check className="w-4 h-4" /> {isSimulated ? 'Simulated' : 'E-verified'}
-                </span>
-              </div>
-            </div>
-
-            {/* Acknowledgement Number Banner */}
-            <div className="p-4 bg-emerald-50/80 border border-emerald-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-              <div>
-                <span className="text-slate-500 block">ITR-V Acknowledgement Number</span>
-                <span className="font-mono text-base font-extrabold text-emerald-900 tracking-wider">
-                  {ackDetails.ack_number}
-                </span>
-              </div>
-              <div className="text-slate-500 text-[11px]">
-                Filed on: <strong>{ackDetails.date}</strong>
-              </div>
-            </div>
-
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-100">
-              <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
-                <Link
-                  href="/dashboard"
-                  className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs text-center transition-colors shadow-2xs"
-                >
-                  Back to Dashboard
-                </Link>
-                {!isSimulated && <Link
-                  href="/refund"
-                  className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs text-center transition-colors shadow-md shadow-indigo-600/20 flex items-center gap-1.5"
-                >
-                  <Activity className="w-3.5 h-3.5" />
-                  <span>Track Refund Status</span>
-                </Link>}
-                <Link
-                  href="/verify-pan"
-                  onClick={() => {
-                    localStorage.removeItem('verified_pan');
-                    localStorage.removeItem('verified_name');
-                    localStorage.removeItem('parsedTaxData');
-                    localStorage.removeItem('itr_filed');
-                    localStorage.removeItem('ack_number');
-                  }}
-                  className="px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl font-semibold text-xs text-center transition-colors"
-                >
-                  + File Another Return
-                </Link>
-              </div>
-              <a
-                href="https://eportal.incometax.gov.in"
-                target="_blank"
-                rel="noreferrer"
-                className="text-xs text-indigo-600 font-semibold hover:underline flex items-center gap-1 shrink-0"
-              >
-                <span>Check on Income Tax Portal</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* TWO FILING OPTIONS GRID (When not yet submitted) */}
-      {efileStatus === 'idle' && !paymentSuccessTxnid && (
-        <div className="rounded-xl border border-border bg-white p-4 text-sm">
-          {paymentCheckFailed ? <p role="alert">Unable to check payment status. Reload to try again.</p> :
-            paymentSuccessTxnid === undefined ? <p role="status">Checking your filing payment?</p> : (
-              <p>A verified filing-plan payment is required to file or export. <Link href="/select-plan" className="font-semibold text-primary underline">Go to checkout</Link></p>
-            )}
-        </div>
+          </div>
+        </Card>
       )}
-      {efileStatus === 'idle' && paymentSuccessTxnid && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
-          {/* Card A: 1-Click Direct e-Filing (Recommended) */}
-          <div className="bg-gradient-to-b from-indigo-50/60 via-white to-white rounded-3xl border-2 border-indigo-600/30 hover:border-indigo-600 p-6 sm:p-8 shadow-sm flex flex-col justify-between relative transition-all">
-            <div className="absolute top-4 right-4">
-              <span className="text-[10px] font-bold uppercase tracking-wider bg-indigo-600 text-white px-2.5 py-1 rounded-full shadow-xs">
-                Recommended
+
+      {/* Verified Success Receipt */}
+      {efileStatus === 'verified' && ackDetails && (
+        <Card className="border-2 border-[#15803D] p-6 sm:p-8">
+          <div className="flex flex-col justify-between gap-4 border-b border-[#E2E8F0] pb-6 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-4">
+              <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#ECFDF5] text-[#15803D]">
+                <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <div>
+                <Badge variant={isSimulated ? 'warning' : 'success'}>
+                  {isSimulated ? 'Demo Result' : 'e-Verification Confirmed'}
+                </Badge>
+                <h2 className="mt-2 font-heading text-xl font-extrabold text-[#092645]">
+                  {isSimulated ? 'Demo verification complete' : 'Your return is e-verified'}
+                </h2>
+                <p className="mt-1 text-sm text-[#475569]">
+                  {isSimulated
+                    ? 'This receipt reflects a simulated test session.'
+                    : 'Your return and acknowledgement record are verified.'}
+                </p>
+              </div>
+            </div>
+            <Button variant="secondary" size="sm" onClick={() => window.print()}>
+              <Printer className="h-4 w-4" aria-hidden="true" />
+              <span>Print Receipt</span>
+            </Button>
+          </div>
+
+          <dl className="mt-6 grid grid-cols-2 gap-4 rounded-xl border border-[#E2E8F0] bg-[#F5F7FA] p-5 text-sm sm:grid-cols-4">
+            <div>
+              <dt className="text-xs text-[#64748B]">Taxpayer Name</dt>
+              <dd className="mt-0.5 font-bold text-[#092645]">{name}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[#64748B]">PAN</dt>
+              <dd className="mt-0.5 font-mono font-bold text-[#092645]">{pan || 'Not specified'}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[#64748B]">Assessment Year</dt>
+              <dd className="mt-0.5 font-bold text-[#092645]">{CURRENT_ASSESSMENT_YEAR}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[#64748B]">Status</dt>
+              <dd className="mt-0.5 flex items-center gap-1 font-bold text-[#15803D]">
+                <Check className="h-4 w-4" aria-hidden="true" />
+                <span>{isSimulated ? 'Simulated' : 'e-Verified'}</span>
+              </dd>
+            </div>
+          </dl>
+
+          <div className="mt-4 flex flex-col justify-between gap-2 rounded-xl border border-[#BBF7D0] bg-[#ECFDF5] p-4 sm:flex-row sm:items-center">
+            <div>
+              <span className="block text-xs font-medium text-[#15803D]">ITR-V Acknowledgement Number</span>
+              <span className="font-mono text-base font-extrabold tracking-wider text-[#092645]">
+                {ackDetails.ack_number}
               </span>
             </div>
-
-            <div className="space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-600/25">
-                <Send className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-slate-900">Direct e-filing</h3>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                  Direct submission depends on provider availability. E-verification is a separate step after submission.
-                </p>
-              </div>
-
-            </div>
-
-            <div className="pt-6 mt-4 border-t border-slate-100">
-              <button
-                onClick={handleDirectEfile}
-                className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl font-bold text-xs shadow-md shadow-indigo-600/20 transition-all flex items-center justify-center gap-2"
-              >
-                <Zap className="w-4 h-4" /> Submit return
-              </button>
-            </div>
+            <span className="text-xs text-[#14532D]">
+              Filed on <strong>{ackDetails.date}</strong>
+            </span>
           </div>
 
-          {/* Card B: Download Official JSON (Offline Mode) */}
-          <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-2xs flex flex-col justify-between">
-            <div className="space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-700 flex items-center justify-center">
-                <FileJson className="w-6 h-6" />
-              </div>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[#E2E8F0] pt-5">
+            <div className="flex flex-wrap gap-3">
+              <Link href="/dashboard" className="btn-navy">
+                Back to Dashboard
+              </Link>
+              {!isSimulated && (
+                <Link href="/refund" className="btn-primary">
+                  <Activity className="h-4 w-4" aria-hidden="true" />
+                  <span>Track Refund Status</span>
+                </Link>
+              )}
+              <Link
+                href="/verify-pan"
+                onClick={() => {
+                  localStorage.removeItem('verified_pan');
+                  localStorage.removeItem('verified_name');
+                  localStorage.removeItem('parsedTaxData');
+                  localStorage.removeItem('itr_filed');
+                  localStorage.removeItem('ack_number');
+                }}
+                className="btn-secondary"
+              >
+                + File Another Return
+              </Link>
+            </div>
+            <a
+              href="https://eportal.incometax.gov.in"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#092645] underline"
+            >
+              <span>Check on Income Tax Portal</span>
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          </div>
+        </Card>
+      )}
+
+      {/* Payment Required Notice */}
+      {efileStatus === 'idle' && !paymentSuccessTxnid && (
+        <Card className="p-6">
+          {paymentCheckFailed ? (
+            <Alert variant="error">Unable to check payment status. Reload this page to retry.</Alert>
+          ) : paymentSuccessTxnid === undefined ? (
+            <p role="status" className="text-sm text-[#475569]">
+              Checking filing payment access…
+            </p>
+          ) : (
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
-                <h3 className="text-lg font-bold text-slate-900">Download draft JSON</h3>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                  Save a copy of the generated draft. Confirm its contents and compatibility before using it to file.
+                <h2 className="font-heading text-lg font-bold text-[#092645]">Filing payment required</h2>
+                <p className="mt-1 text-sm text-[#475569]">
+                  Complete verified PayU checkout for AY {CURRENT_ASSESSMENT_YEAR} before submitting your return or exporting ITR-1 JSON.
                 </p>
               </div>
+              <Link href="/select-plan" className="btn-primary shrink-0">
+                Go to Checkout
+              </Link>
+            </div>
+          )}
+        </Card>
+      )}
 
-              <ul className="space-y-2 text-xs text-slate-600 pt-2">
+      {/* Two Filing Options when Paid */}
+      {efileStatus === 'idle' && paymentSuccessTxnid && (
+        <div className="grid gap-6 md:grid-cols-2">
+          <Card className="flex flex-col justify-between border-2 border-[#092645] p-6">
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="grid size-11 place-items-center rounded-lg bg-[#092645] text-[#F58220]">
+                  <Send className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <Badge variant="orange">Direct Submission</Badge>
+              </div>
+              <div>
+                <h2 className="font-heading text-xl font-bold text-[#092645]">Direct e-Filing</h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-[#475569]">
+                  Transmit your validated ITR-1 payload through the configured ERI gateway. Statutory Aadhaar OTP e-verification follows submission.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-6 border-t border-[#E2E8F0] pt-5">
+              <Button variant="primary" onClick={handleDirectEfile} className="w-full">
+                <Zap className="h-4 w-4" aria-hidden="true" />
+                <span>Submit Return</span>
+              </Button>
+            </div>
+          </Card>
+
+          <Card className="flex flex-col justify-between p-6">
+            <div className="space-y-4">
+              <span className="grid size-11 place-items-center rounded-lg bg-[#F5F7FA] text-[#092645]">
+                <FileJson className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="font-heading text-xl font-bold text-[#092645]">Download Draft ITR-1 JSON</h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-[#475569]">
+                  Save a copy of your generated ITR-1 draft JSON and verify its contents before uploading offline on the Income Tax portal.
+                </p>
+              </div>
+              <ul className="space-y-2 text-xs text-[#475569] sm:text-sm">
                 <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-slate-400 shrink-0" />
-                  <span>Pre-validated against latest ITD JSON schema</span>
+                  <Check className="h-4 w-4 text-[#F58220]" aria-hidden="true" />
+                  <span>Structured for ITR-1 (Sahaj)</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-slate-400 shrink-0" />
-                  <span>Includes all 80C and salary computations</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-slate-400 shrink-0" />
-                  <span>Upload under &quot;Offline Filing&quot; mode</span>
+                  <Check className="h-4 w-4 text-[#F58220]" aria-hidden="true" />
+                  <span>Includes salary, 80C, and regime computation</span>
                 </li>
               </ul>
             </div>
 
-            <div className="pt-6 mt-4 border-t border-slate-100">
-              <button
+            <div className="mt-6 border-t border-[#E2E8F0] pt-5">
+              <Button
+                variant="navy"
+                loading={downloadStatus === 'downloading'}
+                loadingText="Generating JSON…"
                 onClick={handleDownload}
-                disabled={downloadStatus === 'downloading'}
-                className="w-full py-3.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white rounded-xl font-bold text-xs transition-all flex items-center justify-center gap-2"
+                className="w-full"
               >
-                {downloadStatus === 'downloading' ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" /> Generating JSON...
-                  </>
-                ) : downloadStatus === 'done' ? (
-                  <>
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Downloaded JSON
-                  </>
-                ) : (
-                  <>
-                    <Download className="w-4 h-4" /> Download ITR JSON
-                  </>
-                )}
-              </button>
+                <Download className="h-4 w-4" aria-hidden="true" />
+                <span>{downloadStatus === 'done' ? 'Download ITR-1 JSON Again' : 'Download ITR-1 JSON'}</span>
+              </Button>
             </div>
-          </div>
+          </Card>
         </div>
       )}
 
+      <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }

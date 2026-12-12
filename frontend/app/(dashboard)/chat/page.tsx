@@ -1,52 +1,56 @@
-"use client";
+'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  Send,
   Bot,
-  User,
-  Sparkles,
-  Loader2,
-  Trash2,
-  Copy,
   Check,
-  ArrowRight,
-  Scale,
-  DollarSign,
-  FileText
+  Copy,
+  Loader2,
+  RefreshCw,
+  Send,
+  ShieldAlert,
+  Sparkles,
+  Trash2,
+  User,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { BRAND_NAME } from '@/lib/brand';
+import { CURRENT_ASSESSMENT_YEAR } from '@/lib/assessmentYear';
+import { Badge, Button, Card, PageHeader } from '@/components/ui';
+import { useStorageItem } from '@/lib/format';
 
 export interface ChatMessage {
   role: 'user' | 'assistant';
   text: string;
+  isError?: boolean;
 }
+
+const quickPrompts = [
+  { title: 'Compare Regimes', query: 'Based on my salary, should I choose Old or New Tax Regime?' },
+  { title: '80C & 80D Limits', query: 'What are all the deductions I can claim to reduce tax under Old Regime?' },
+  { title: 'HRA Formula', query: 'How can I calculate my maximum HRA exemption?' },
+  { title: 'Capital Gains Rates', query: 'What are the latest STCG and LTCG tax rates on shares and mutual funds?' },
+];
 
 export default function ChatPage() {
   const initialGreeting: ChatMessage = {
     role: 'assistant',
     text:
-      `👋 Hello! I am your dedicated **${BRAND_NAME} AI Tax Expert**, powered by Indian Chartered Accountant intelligence for **FY 2024-25 (AY 2025-26)**.\n\n` +
-      "I have full context of current tax laws, slabs, and exemptions. If you have uploaded your Form 16, I can analyze your exact numbers and compute your optimal regime. How can I help you save tax today?"
+      `Hello! I am the **${BRAND_NAME} AI Tax Assistant** for **AY ${CURRENT_ASSESSMENT_YEAR}**.\n\n` +
+      'Ask about Form 16 items, Old vs New tax slabs, Section 80C/80D/HRA deductions, or capital gains rules. Keep PAN numbers, OTPs, and passwords out of chat.',
   };
 
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([initialGreeting]);
   const [loading, setLoading] = useState(false);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const storedTaxData = useStorageItem('parsedTaxData');
+  const hasDraftContext = Boolean(storedTaxData);
+  const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, loading]);
-
-  const quickPrompts = [
-    { title: 'Compare Regimes', query: 'Based on my salary, should I choose Old or New Tax Regime?' },
-    { title: '80C & 80D Deductions', query: 'What are all the deductions I can claim to reduce tax under Old Regime?' },
-    { title: 'HRA Exemption Formula', query: 'How can I calculate my maximum HRA exemption?' },
-    { title: 'Capital Gains (Budget 24)', query: 'What are the latest STCG and LTCG tax rates on shares and mutual funds?' },
-  ];
 
   const handleSend = async (textToSend?: string) => {
     const text = (textToSend || input).trim();
@@ -56,23 +60,29 @@ export default function ChatPage() {
     const currentMessages = [...messages, userMessage];
     setMessages(currentMessages);
     setInput('');
+    setLastFailedPrompt(null);
     setLoading(true);
 
     try {
-      const parsedData = typeof window !== 'undefined' ? localStorage.getItem('parsedTaxData') : null;
-      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+      const parsedData = localStorage.getItem('parsedTaxData');
+      const token = localStorage.getItem('access_token');
 
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-      };
-      if (token) {
-        headers['Authorization'] = `Bearer ${token}`;
-      }
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      let userContext = null;
+      let userContext: Record<string, unknown> | null = null;
       if (parsedData) {
         try {
-          userContext = JSON.parse(parsedData);
+          const raw = JSON.parse(parsedData);
+          // Avoid sending PAN into chat payload unnecessarily
+          userContext = {
+            gross_salary: raw.gross_salary,
+            deductions_80c: raw.deductions_80c,
+            tds_deducted: raw.tds_deducted,
+            other_income: raw.other_income,
+            home_loan_interest: raw.home_loan_interest,
+            capital_gains: raw.capital_gains,
+          };
         } catch {
           userContext = null;
         }
@@ -83,27 +93,28 @@ export default function ChatPage() {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          messages: currentMessages.map((m) => ({ role: m.role, content: m.text })),
+          messages: currentMessages
+            .filter((m) => !m.isError)
+            .map((m) => ({ role: m.role, content: m.text })),
           user_context: userContext,
         }),
       });
 
       if (!res.ok) {
-        throw new Error(`Failed to fetch (${res.status})`);
+        throw new Error(`Chat API returned ${res.status}`);
       }
 
       const data = await res.json();
       setMessages([...currentMessages, { role: 'assistant', text: data.reply }]);
     } catch (error) {
       console.error('Chat error:', error);
+      setLastFailedPrompt(text);
       setMessages([
         ...currentMessages,
         {
           role: 'assistant',
-          text:
-            "⚠️ **Connection Notice:** Unable to reach the AI server right now.\n\n" +
-            "💡 **CA Insight for FY 2024-25:** Under the **New Tax Regime**, total income up to **₹7.75 Lakhs** has zero tax liability after rebate u/s 87A and the ₹75,000 Standard Deduction. Under the **Old Tax Regime**, you can reduce income via Section 80C (up to ₹1.5L), 80D (health insurance up to ₹50k), and HRA.\n\n" +
-            "Please try sending your message again in a moment.",
+          isError: true,
+          text: 'Unable to reach the AI assistant right now. Check your connection and retry your question.',
         },
       ]);
     } finally {
@@ -122,19 +133,17 @@ export default function ChatPage() {
     return (
       <div className="space-y-2 text-sm leading-relaxed">
         {lines.map((line, idx) => {
-          if (!line.trim()) {
-            return <div key={idx} className="h-1.5" />;
-          }
+          if (!line.trim()) return <div key={idx} className="h-1" />;
           if (line.startsWith('### ')) {
             return (
-              <h4 key={idx} className="font-bold text-slate-900 text-base mt-3 mb-1">
+              <h3 key={idx} className="mt-2 mb-1 font-heading text-base font-bold text-[#092645]">
                 {line.replace('### ', '')}
-              </h4>
+              </h3>
             );
           }
           if (line.startsWith('**') && line.endsWith('**')) {
             return (
-              <p key={idx} className="font-bold text-slate-800">
+              <p key={idx} className="font-bold text-[#092645]">
                 {line.replace(/\*\*/g, '')}
               </p>
             );
@@ -143,10 +152,10 @@ export default function ChatPage() {
             const raw = line.substring(2);
             return (
               <div key={idx} className="flex items-start gap-2 pl-1">
-                <span className="text-primary font-bold shrink-0 mt-0.5">•</span>
+                <span className="mt-0.5 shrink-0 font-bold text-[#F58220]">•</span>
                 <span
                   dangerouslySetInnerHTML={{
-                    __html: raw.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-slate-900">$1</strong>'),
+                    __html: raw.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-[#092645]">$1</strong>'),
                   }}
                 />
               </div>
@@ -156,7 +165,7 @@ export default function ChatPage() {
             <p
               key={idx}
               dangerouslySetInnerHTML={{
-                __html: line.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-slate-900">$1</strong>'),
+                __html: line.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-[#092645]">$1</strong>'),
               }}
             />
           );
@@ -166,62 +175,63 @@ export default function ChatPage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-4 pb-12 h-[calc(100vh-5.5rem)] flex flex-col font-sans">
-      {/* Header with Encryption Trust Badge */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 px-6 rounded-2xl border border-slate-200/80 shadow-2xs">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            {BRAND_NAME} AI Tax Studio
-            <span className="text-xs font-semibold bg-indigo-50 border border-indigo-200 text-indigo-700 px-2 py-0.5 rounded-full">
-              FY 2024-25
-            </span>
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Real-time Chartered Accountant intelligence calibrated for Indian Income Tax regulations.
-          </p>
+    <div className="flex h-[calc(100dvh-7rem)] min-h-[540px] flex-col gap-4 pb-2">
+      <PageHeader
+        breadcrumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'AI Tax Studio' }]}
+        title={`${BRAND_NAME} AI Tax Studio`}
+        subtitle={`Conversational guidance for Indian Income Tax rules (AY ${CURRENT_ASSESSMENT_YEAR}).`}
+        actions={
+          <div className="flex items-center gap-2">
+            {hasDraftContext && <Badge variant="orange">Draft Salary Context Linked</Badge>}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setMessages([initialGreeting]);
+                setLastFailedPrompt(null);
+              }}
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Clear Chat</span>
+            </Button>
+          </div>
+        }
+      />
+
+      <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        {/* Disclaimer Strip */}
+        <div className="flex items-center gap-2 border-b border-[#E2E8F0] bg-[#FFF2E6]/60 px-4 py-2 text-xs text-[#092645]">
+          <ShieldAlert className="h-4 w-4 shrink-0 text-[#9A4A07]" aria-hidden="true" />
+          <span>
+            AI guidance is informational only and not formal Chartered Accountant representation. Do not enter PANs or OTPs.
+          </span>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-
-
-          <button
-            onClick={() => setMessages([initialGreeting])}
-            title="Clear Chat History"
-            className="flex items-center gap-1 text-xs text-slate-500 hover:text-red-600 bg-slate-100 hover:bg-red-50 border border-slate-200/60 px-3 py-1.5 rounded-xl transition-all"
-          >
-            <Trash2 size={13} />
-            <span className="hidden sm:inline">Clear</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Main Chat Interface */}
-      <div className="flex-1 bg-white rounded-3xl border border-slate-200/80 shadow-sm flex flex-col overflow-hidden">
-        {/* Messages Stream */}
-        <div className="flex-1 p-6 overflow-y-auto space-y-5 bg-slate-50/50 custom-scrollbar">
+        {/* Messages Log */}
+        <div role="log" aria-label="AI Tax Studio conversation" className="flex-1 space-y-4 overflow-y-auto bg-[#F5F7FA] p-4 sm:p-6">
           {messages.map((msg, idx) => (
-            <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
+            <div
               key={idx}
-              className={`flex gap-3.5 max-w-[85%] ${msg.role === 'user' ? 'ml-auto flex-row-reverse' : ''}`}
+              className={`flex max-w-[90%] gap-3 sm:max-w-[80%] ${msg.role === 'user' ? 'ml-auto flex-row-reverse' : ''}`}
             >
               <div
-                className={`w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 mt-0.5 shadow-xs ${
+                className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg ${
                   msg.role === 'user'
-                    ? 'bg-primary text-white'
-                    : 'bg-indigo-50 border border-indigo-100 text-indigo-600'
+                    ? 'bg-[#092645] text-white'
+                    : 'border border-[#E2E8F0] bg-white text-[#092645]'
                 }`}
               >
-                {msg.role === 'user' ? <User size={18} /> : <Bot size={18} />}
+                {msg.role === 'user' ? <User className="h-4 w-4" aria-hidden="true" /> : <Bot className="h-4 w-4" aria-hidden="true" />}
               </div>
 
-              <div className="relative group">
+              <div className="min-w-0 space-y-1.5">
                 <div
-                  className={`p-4 rounded-3xl ${
+                  className={`rounded-xl px-4 py-3 shadow-2xs ${
                     msg.role === 'user'
-                      ? 'bg-primary text-white rounded-tr-xs shadow-md shadow-primary/10'
-                      : 'bg-white border border-slate-200/90 text-slate-800 rounded-tl-xs shadow-sm'
+                      ? 'bg-[#092645] text-white'
+                      : msg.isError
+                      ? 'border border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]'
+                      : 'border border-[#E2E8F0] bg-white text-[#092645]'
                   }`}
                 >
                   {msg.role === 'user' ? (
@@ -231,39 +241,44 @@ export default function ChatPage() {
                   )}
                 </div>
 
-                {msg.role === 'assistant' && (
+                {msg.role === 'assistant' && !msg.isError && (
                   <button
+                    type="button"
                     onClick={() => copyToClipboard(msg.text, idx)}
-                    className="absolute -bottom-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity bg-white border border-slate-200 shadow-xs text-slate-500 hover:text-slate-800 rounded-lg p-1 text-[11px] flex items-center gap-1"
-                    title="Copy Answer"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-[#64748B] hover:bg-white hover:text-[#092645]"
                   >
                     {copiedIdx === idx ? (
                       <>
-                        <Check size={12} className="text-emerald-600" />
-                        <span className="text-emerald-600 font-medium">Copied</span>
+                        <Check className="h-3 w-3 text-[#15803D]" aria-hidden="true" />
+                        <span className="text-[#15803D]">Copied</span>
                       </>
                     ) : (
                       <>
-                        <Copy size={12} />
-                        <span>Copy</span>
+                        <Copy className="h-3 w-3" aria-hidden="true" />
+                        <span>Copy response</span>
                       </>
                     )}
                   </button>
                 )}
+
+                {msg.isError && lastFailedPrompt && idx === messages.length - 1 && (
+                  <Button variant="secondary" size="sm" onClick={() => handleSend(lastFailedPrompt)}>
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Retry Question</span>
+                  </Button>
+                )}
               </div>
-            </motion.div>
+            </div>
           ))}
 
           {loading && (
-            <div className="flex gap-3.5 items-start">
-              <div className="w-9 h-9 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
-                <Bot size={18} />
+            <div className="flex items-start gap-3" role="status">
+              <div className="grid size-8 shrink-0 place-items-center rounded-lg border border-[#E2E8F0] bg-white text-[#092645]">
+                <Bot className="h-4 w-4" aria-hidden="true" />
               </div>
-              <div className="p-4 bg-white border border-slate-200 rounded-3xl rounded-tl-xs shadow-sm flex items-center gap-3">
-                <Loader2 size={18} className="animate-spin text-primary" />
-                <span className="text-xs text-slate-600 font-medium">
-                  {BRAND_NAME} AI verifying Income Tax Act provisions...
-                </span>
+              <div className="flex items-center gap-2.5 rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-sm text-[#475569]">
+                <Loader2 className="h-4 w-4 animate-spin text-[#F58220]" aria-hidden="true" />
+                <span>Analyzing tax provisions…</span>
               </div>
             </div>
           )}
@@ -271,57 +286,55 @@ export default function ChatPage() {
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Quick Prompt Cards */}
+        {/* Quick Suggested Questions */}
         {messages.length <= 3 && (
-          <div className="p-3 bg-slate-50 border-t border-slate-100 overflow-x-auto whitespace-nowrap scrollbar-none flex gap-2">
-            {quickPrompts.map((q, i) => (
+          <div className="flex flex-wrap gap-2 border-t border-[#E2E8F0] bg-white px-4 py-3">
+            {quickPrompts.map((q) => (
               <button
-                key={i}
+                key={q.title}
+                type="button"
                 onClick={() => handleSend(q.query)}
                 disabled={loading}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold bg-white text-slate-700 hover:text-primary hover:border-primary/40 px-3.5 py-2 rounded-xl border border-slate-200/80 shadow-2xs transition-all shrink-0 active:scale-95"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F5F7FA] px-3 py-1.5 text-xs font-semibold text-[#092645] transition-colors hover:border-[#F58220] hover:bg-[#FFF2E6] disabled:opacity-50"
               >
-                <Sparkles size={12} className="text-amber-500" />
-                {q.title}
+                <Sparkles className="h-3.5 w-3.5 text-[#F58220]" aria-hidden="true" />
+                <span>{q.title}</span>
               </button>
             ))}
           </div>
         )}
 
         {/* Input Form */}
-        <div className="p-4 bg-white border-t border-slate-200">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleSend();
-            }}
-            className="relative flex items-center"
-          >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleSend();
+          }}
+          className="shrink-0 border-t border-[#E2E8F0] bg-white p-3 sm:p-4"
+        >
+          <div className="flex items-center gap-2">
             <input
               type="text"
+              aria-label="Ask a tax question"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about 80C, 80D, capital gains, Old vs New regime, Form 16..."
+              placeholder="Ask about 80C, 80D, HRA, capital gains, or Old vs New regime..."
               disabled={loading}
-              className="w-full bg-slate-100/80 border border-slate-200/80 rounded-2xl pl-5 pr-14 py-4 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary focus:bg-white transition-all placeholder:text-slate-400 font-medium"
+              className="input-field flex-1"
             />
-            <button
+            <Button
               type="submit"
+              variant="primary"
               disabled={!input.trim() || loading}
-              className="absolute right-2.5 w-10 h-10 bg-primary text-white rounded-xl flex items-center justify-center hover:bg-primary/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed shadow-sm"
+              aria-label="Send question"
+              className="shrink-0 px-4"
             >
-              <Send size={18} />
-            </button>
-          </form>
-
-          <div className="mt-2.5 flex items-center justify-between text-[11px] text-slate-400 px-1 font-medium">
-            <span className="flex items-center gap-1">
-              Keep PAN, passwords, and OTPs out of chat.
-            </span>
-            <span>Section 115BAC & Old Regime Ready</span>
+              <Send className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Send</span>
+            </Button>
           </div>
-        </div>
-      </div>
+        </form>
+      </Card>
     </div>
   );
 }

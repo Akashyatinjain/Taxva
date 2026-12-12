@@ -1,75 +1,106 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
-  LayoutDashboard,
-  Upload,
-  FileText,
-  Scale,
-  Download,
-  Lightbulb,
   Activity,
-  MessageSquare,
   Bell,
   ChevronDown,
-  Menu,
-  X,
-  Search,
-  LogOut,
-  Sparkles,
-  CheckCircle2,
   ChevronRight,
-  User,
-  Award,
+  CreditCard,
+  Download,
+  FileJson,
+  FileText,
+  LayoutDashboard,
+  Lightbulb,
+  LogOut,
+  Menu,
+  MessageSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Scale,
+  ShieldCheck,
+  Sparkles,
+  Upload,
+  UserCheck,
+  X,
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { Logo } from '@/components/Logo';
 import { DashboardNameContext } from '@/lib/dashboard-profile';
 import { CURRENT_ASSESSMENT_YEAR } from '@/lib/assessmentYear';
+import { fetchFilingStatus, type FilingStatus } from '@/lib/filing-status';
+import { useStorageItem } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-const navItems = [
-  { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  { name: 'Upload Data', href: '/upload', icon: Upload },
-  { name: 'Review Form 16', href: '/review', icon: FileText },
-  { name: 'Compare Regimes', href: '/compare', icon: Scale },
-  { name: 'Tax Optimizer', href: '/optimizer', icon: Lightbulb },
-  { name: 'Refund Status', href: '/refund', icon: Activity },
-  { name: 'Download ITR', href: '/export', icon: Download },
-  { name: 'AI Tax Studio', href: '/chat', icon: MessageSquare, badge: 'AI' },
+const navGroups = [
+  {
+    label: 'Overview',
+    items: [{ name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard }],
+  },
+  {
+    label: 'ITR Filing Steps',
+    items: [
+      { name: '1. Verify PAN', href: '/verify-pan', icon: UserCheck },
+      { name: '2. Upload Form 16', href: '/upload', icon: Upload },
+      { name: '3. Review Return', href: '/review', icon: FileText },
+      { name: '4. Compare Regimes', href: '/compare', icon: Scale },
+      { name: '5. Checkout & Plan', href: '/select-plan', icon: CreditCard },
+      { name: '6. File & Export', href: '/export', icon: Download },
+    ],
+  },
+  {
+    label: 'Tools & Assistance',
+    items: [
+      { name: 'Tax Optimizer', href: '/optimizer', icon: Lightbulb },
+      { name: 'AIS Preview', href: '/ais', icon: FileJson },
+      { name: 'Refund Status', href: '/refund', icon: Activity },
+      { name: 'AI Tax Studio', href: '/chat', icon: MessageSquare, badge: 'AI' },
+    ],
+  },
 ];
 
-const pageTitles: Record<string, string> = {
+const routeTitles: Record<string, string> = {
   dashboard: 'Dashboard',
+  'verify-pan': 'PAN & Prefill',
   upload: 'Upload Documents',
-  review: 'Review Data',
+  review: 'Review Return',
   compare: 'Regime Comparison',
+  'select-plan': 'Plan & Checkout',
+  export: 'File & Export ITR',
   optimizer: 'Tax Optimizer',
+  ais: 'AIS JSON Preview',
   refund: 'Refund Status',
-  export: 'Download ITR',
-  chat: 'AI Tax Expert Studio',
-  ais: 'AIS Data',
-  'select-plan': 'Select Plan',
-  'verify-pan': 'Verify PAN',
+  chat: 'AI Tax Studio',
 };
 
-export default function DashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const pageKey = pathname.split('/').pop() || 'dashboard';
 
-  const [userName, setUserName] = useState<string>(() => (typeof window !== 'undefined' ? localStorage.getItem('verified_name') || 'Taxpayer' : 'Taxpayer'));
-  const userInitials = userName === 'Taxpayer' ? 'TP' : userName.substring(0, 2).toUpperCase();
-  const [userPan, setUserPan] = useState(() => (typeof window !== 'undefined' ? localStorage.getItem('verified_pan') || '' : ''));
-  const [filingDropdownOpen, setFilingDropdownOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const storedName = useStorageItem('verified_name', 'Taxpayer') || 'Taxpayer';
+  const storedEmail = useStorageItem('user_email');
+  const storedPan = useStorageItem('verified_pan');
+  const [apiName, setApiName] = useState<string | null>(null);
+  const [apiEmail, setApiEmail] = useState<string | null>(null);
+  const [apiPan, setApiPan] = useState<string | null>(null);
+  const [filingStatus, setFilingStatus] = useState<FilingStatus | null>(null);
+
+  const userName = apiName ?? storedName;
+  const userEmail = apiEmail ?? storedEmail;
+  const userPan = apiPan ?? storedPan;
+
+  const [filingMenuOpen, setFilingMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+
+  const headerMenusRef = useRef<HTMLDivElement>(null);
+
+  const pageSegment = pathname.split('/').filter(Boolean).pop() || 'dashboard';
+  const currentTitle = routeTitles[pageSegment] || 'Workspace';
+  const userInitials = userName === 'Taxpayer' ? 'TP' : userName.slice(0, 2).toUpperCase();
 
   useEffect(() => {
     const token = localStorage.getItem('access_token');
@@ -80,356 +111,474 @@ export default function DashboardLayout({
     }
 
     const controller = new AbortController();
+    const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
-    const fetchProfile = async () => {
-      try {
-        const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-        const res = await fetch(`${API_URL}/api/auth/me`, {
-          headers: { Authorization: `Bearer ${token}` },
-          signal: controller.signal,
-        });
+    fetch(`${API_URL}/api/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    })
+      .then(async (res) => {
         if (res.ok) {
           const data = await res.json();
           if (controller.signal.aborted || localStorage.getItem('access_token') !== token) return;
-          setUserName(data.full_name || data.email.split('@')[0]);
+          const resolvedName = data.full_name || data.email?.split('@')[0] || 'Taxpayer';
+          setApiName(resolvedName);
           if (data.full_name) localStorage.setItem('verified_name', data.full_name);
-          localStorage.setItem('user_email', data.email);
-          if (data.pan) setUserPan(data.pan);
+          if (data.email) {
+            setApiEmail(data.email);
+            localStorage.setItem('user_email', data.email);
+          }
         } else if (res.status === 401 && !controller.signal.aborted && localStorage.getItem('access_token') === token) {
           localStorage.removeItem('access_token');
           redirectToLogin();
         }
-      } catch (err) {
-        if (!controller.signal.aborted) console.warn('Could not load dashboard profile:', err);
-      }
-    };
-    void fetchProfile();
+      })
+      .catch(() => {});
+
+    fetch(`${API_URL}/api/profile`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!controller.signal.aborted && data?.pan) {
+          setApiPan(data.pan);
+          localStorage.setItem('verified_pan', data.pan);
+        }
+      })
+      .catch(() => {});
+
+    fetchFilingStatus(controller.signal)
+      .then((status) => {
+        if (!controller.signal.aborted) setFilingStatus(status);
+      })
+      .catch(() => {});
+
     return () => controller.abort();
   }, [pathname, router]);
+
+  useEffect(() => {
+    const closeAll = () => {
+      setFilingMenuOpen(false);
+      setNotifOpen(false);
+      setUserMenuOpen(false);
+    };
+    const onOutside = (e: MouseEvent) => {
+      if (headerMenusRef.current && !headerMenusRef.current.contains(e.target as Node)) {
+        closeAll();
+      }
+    };
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeAll();
+        setMobileOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('keydown', onEscape);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('keydown', onEscape);
+    };
+  }, []);
 
   const handleLogout = () => {
     localStorage.removeItem('access_token');
     router.push('/login');
   };
 
-  return (
-    <div className="min-h-screen bg-background text-foreground flex overflow-hidden">
-      {/* Mobile overlay */}
-      <AnimatePresence>
-        {sidebarOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/40 backdrop-blur-sm z-40 lg:hidden"
-            onClick={() => setSidebarOpen(false)}
-          />
-        )}
-      </AnimatePresence>
+  const notifications = [
+    {
+      id: 'ay',
+      title: `Assessment Year ${CURRENT_ASSESSMENT_YEAR}`,
+      detail:
+        filingStatus?.status === 'verified'
+          ? 'Your return status is e-verified.'
+          : filingStatus?.status === 'everify_pending'
+          ? 'Return submitted. Complete Aadhaar OTP e-verification within 30 days.'
+          : userPan
+          ? `PAN ${userPan} saved in your current draft.`
+          : 'Verify PAN or upload Form 16 PDFs to populate your draft.',
+      href: filingStatus?.status === 'everify_pending' ? '/export' : '/upload',
+    },
+  ];
 
-      {/* Off-canvas Navigation Drawer for Mobile & Secondary Tools */}
-      <aside
+  const renderSidebarNav = (isMobile: boolean) => (
+    <div className="flex h-full flex-col">
+      <div
         className={cn(
-          'w-72 fixed inset-y-0 left-0 bg-white border-r border-border flex flex-col z-50 transition-transform duration-300',
-          sidebarOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'
+          'flex h-16 shrink-0 items-center border-b border-[#E2E8F0] px-4',
+          collapsed && !isMobile ? 'justify-center' : 'justify-between',
         )}
       >
-        <div className="h-16 flex items-center justify-between px-5 border-b border-border">
-          <Logo size="sm" href="/dashboard" />
+        {(!collapsed || isMobile) && <Logo size="sm" href="/dashboard" />}
+        {isMobile ? (
           <button
-            onClick={() => setSidebarOpen(false)}
-            className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground"
+            type="button"
+            onClick={() => setMobileOpen(false)}
+            aria-label="Close navigation drawer"
+            className="grid size-10 cursor-pointer place-items-center rounded-lg text-[#475569] hover:bg-[#F5F7FA] hover:text-[#092645]"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
-        </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setCollapsed((prev) => !prev)}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="grid size-9 cursor-pointer place-items-center rounded-lg text-[#475569] transition-colors hover:bg-[#F5F7FA] hover:text-[#092645]"
+          >
+            {collapsed ? <PanelLeftOpen className="h-4 w-4" aria-hidden="true" /> : <PanelLeftClose className="h-4 w-4" aria-hidden="true" />}
+          </button>
+        )}
+      </div>
 
-        <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-0.5">
-          <p className="px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Filing Tools</p>
-          {navItems.map((item) => {
-            const isActive = pathname === item.href || pathname.startsWith(item.href + '/');
-            const Icon = item.icon;
-
-            return (
-              <Link key={item.name} href={item.href} onClick={() => setSidebarOpen(false)}>
-                <div className={isActive ? 'sidebar-link-active' : 'sidebar-link-inactive'}>
-                  <Icon className={cn('h-[18px] w-[18px]', isActive ? 'text-primary' : '')} />
-                  <span className="flex-1 truncate">{item.name}</span>
-                  {item.badge && (
-                    <span className="text-[10px] font-bold bg-indigo-50 border border-indigo-200 text-indigo-700 px-1.5 py-0.2 rounded-md">
-                      {item.badge}
-                    </span>
-                  )}
-                  {isActive && (
-                    <div className="w-1.5 h-1.5 rounded-full bg-primary ml-1" />
-                  )}
-                </div>
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="p-4 border-t border-border">
-          <div onClick={handleLogout} className="flex items-center gap-3 p-3 rounded-xl bg-muted/60 hover:bg-muted transition-colors cursor-pointer group">
-            <div className="h-9 w-9 rounded-full bg-gradient-to-br from-primary to-brand-blue flex items-center justify-center text-xs font-bold text-white shadow-md shadow-primary/25">
-              {userInitials}
-            </div>
-            <div className="flex flex-col flex-1 min-w-0">
-              <span className="text-sm font-semibold text-foreground truncate">{userName}</span>
-              <span className="text-xs text-muted-foreground">AY {CURRENT_ASSESSMENT_YEAR}</span>
-            </div>
-            <LogOut className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+      <nav aria-label="Workspace navigation" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+        {navGroups.map((group) => (
+          <div key={group.label}>
+            {(!collapsed || isMobile) && (
+              <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                {group.label}
+              </p>
+            )}
+            <ul className="space-y-1">
+              {group.items.map((item) => {
+                const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                const Icon = item.icon;
+                return (
+                  <li key={item.name}>
+                    <Link
+                      href={item.href}
+                      onClick={() => setMobileOpen(false)}
+                      title={collapsed && !isMobile ? item.name : undefined}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={cn(
+                        'relative flex min-h-[42px] items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors',
+                        collapsed && !isMobile && 'justify-center px-2',
+                        isActive
+                          ? 'bg-[#FFF2E6] font-semibold text-[#092645] ring-1 ring-[#F58220]/35'
+                          : 'font-medium text-[#475569] hover:bg-[#F5F7FA] hover:text-[#092645]',
+                      )}
+                    >
+                      {isActive && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute top-2 bottom-2 left-0 w-1 rounded-r bg-[#F58220]"
+                        />
+                      )}
+                      <Icon
+                        className={cn('h-4 w-4 shrink-0', isActive ? 'text-[#9A4A07]' : 'text-[#64748B]')}
+                        aria-hidden="true"
+                      />
+                      {(!collapsed || isMobile) && (
+                        <>
+                          <span className="flex-1 truncate">{item.name}</span>
+                          {'badge' in item && item.badge && (
+                            <span className="rounded bg-[#092645] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                              {item.badge}
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
+        ))}
+      </nav>
+
+      {/* Account Footer */}
+      <div className="shrink-0 border-t border-[#E2E8F0] p-3">
+        <div
+          className={cn(
+            'flex items-center gap-3 rounded-lg border border-[#E2E8F0] bg-[#F5F7FA] p-2.5',
+            collapsed && !isMobile && 'justify-center p-2',
+          )}
+        >
+          <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#092645] text-xs font-bold text-white">
+            {userInitials}
+          </div>
+          {(!collapsed || isMobile) && (
+            <>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-bold text-[#092645]">{userName}</p>
+                <p className="truncate text-[11px] text-[#64748B]">AY {CURRENT_ASSESSMENT_YEAR}</p>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                aria-label="Log out"
+                title="Log out"
+                className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-md text-[#64748B] transition-colors hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </>
+          )}
         </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-screen bg-[#F5F7FA] text-[#092645]">
+      {/* Desktop Persistent Collapsible Sidebar */}
+      <aside
+        className={cn(
+          'sticky top-0 hidden h-screen shrink-0 border-r border-[#E2E8F0] bg-white transition-[width] duration-200 lg:block',
+          collapsed ? 'w-[76px]' : 'w-64',
+        )}
+      >
+        {renderSidebarNav(false)}
       </aside>
 
-      {/* Main Full-Width Content Container (ClearTax Structure) */}
-      <div className="flex-1 flex flex-col min-h-screen w-full">
-        {/* Top Header Navbar - Full Width ClearTax Style */}
-        <header className="h-16 sticky top-0 z-30 bg-white/95 backdrop-blur-xl border-b border-slate-100 flex items-center justify-between px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-4 sm:gap-6">
-            {/* Mobile / Quick Drawer Menu Button */}
+      {/* Mobile Drawer Backdrop & Panel */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div
+            className="fixed inset-0 bg-[#092645]/50 backdrop-blur-[2px]"
+            onClick={() => setMobileOpen(false)}
+            aria-hidden="true"
+          />
+          <aside className="relative z-10 h-full w-72 max-w-[85vw] border-r border-[#E2E8F0] bg-white shadow-2xl">
+            {renderSidebarNav(true)}
+          </aside>
+        </div>
+      )}
+
+      {/* Main Column */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top Workspace Header */}
+        <header
+          ref={headerMenusRef}
+          className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[#E2E8F0] bg-white px-4 sm:px-6 lg:px-8"
+        >
+          <div className="flex min-w-0 items-center gap-3">
             <button
-              onClick={() => setSidebarOpen(true)}
-              className="p-2 rounded-xl hover:bg-slate-100 text-slate-600 transition-colors"
-              title="Open Navigation Menu"
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Open navigation menu"
+              className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-lg border border-[#E2E8F0] text-[#092645] hover:bg-[#F5F7FA] lg:hidden"
             >
-              <Menu className="h-5 w-5" />
+              <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
 
-            {/* Brand Logo */}
-            <Logo size="sm" href="/dashboard" />
+            <div className="lg:hidden">
+              <Logo size="sm" href="/dashboard" />
+            </div>
 
-            {/* Filing For Switcher Dropdown (ClearTax style) */}
-            <div className="relative">
+            {/* Breadcrumb / Page Title on Desktop */}
+            <div className="hidden items-center gap-2 text-sm lg:flex">
+              <Link href="/dashboard" className="font-medium text-[#64748B] hover:text-[#092645]">
+                Workspace
+              </Link>
+              {pageSegment !== 'dashboard' && (
+                <>
+                  <ChevronRight className="h-4 w-4 text-[#94A3B8]" aria-hidden="true" />
+                  <span className="font-heading font-bold text-[#092645]">{currentTitle}</span>
+                </>
+              )}
+            </div>
+
+            {/* Filing For Switcher */}
+            <div className="relative hidden sm:block">
               <button
+                type="button"
+                aria-expanded={filingMenuOpen}
                 onClick={() => {
-                  setFilingDropdownOpen(!filingDropdownOpen);
+                  setFilingMenuOpen((p) => !p);
+                  setNotifOpen(false);
                   setUserMenuOpen(false);
                 }}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-xl hover:bg-slate-100 transition-colors text-left group"
+                className="inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-lg border border-[#E2E8F0] bg-[#F5F7FA] px-3 py-1.5 text-xs font-medium text-[#475569] transition-colors hover:border-[#CBD5E1] hover:text-[#092645]"
               >
-                <span className="text-xs font-medium text-slate-500">Filing for:</span>
-                <span className="text-xs sm:text-sm font-bold text-slate-800 max-w-[130px] sm:max-w-[200px] truncate">
-                  {userName !== 'Loading...' ? userName : 'New User'}
-                </span>
-                <ChevronDown className={cn("h-3.5 w-3.5 text-slate-400 group-hover:text-slate-600 transition-transform", filingDropdownOpen ? "rotate-180" : "")} />
+                <span>Filing for:</span>
+                <span className="max-w-[140px] truncate font-bold text-[#092645]">{userName}</span>
+                <ChevronDown
+                  className={cn('h-3.5 w-3.5 transition-transform', filingMenuOpen && 'rotate-180')}
+                  aria-hidden="true"
+                />
               </button>
 
-              <AnimatePresence>
-                {filingDropdownOpen && (
-                  <>
-                    <div 
-                      className="fixed inset-0 z-40" 
-                      onClick={() => setFilingDropdownOpen(false)} 
-                    />
-                    <motion.div
-                      initial={{ opacity: 0, y: 6, scale: 0.98 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 6, scale: 0.98 }}
-                      transition={{ duration: 0.15 }}
-                      className="absolute left-0 mt-2 w-72 sm:w-80 bg-white rounded-2xl shadow-xl border border-slate-200 z-50 p-2 overflow-hidden"
+              {filingMenuOpen && (
+                <div className="absolute left-0 z-50 mt-2 w-72 rounded-xl border border-[#E2E8F0] bg-white p-2 shadow-xl">
+                  <div className="rounded-lg border border-[#F58220]/30 bg-[#FFF2E6] p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-heading text-sm font-bold text-[#092645]">{userName}</span>
+                      <span className="rounded bg-[#092645] px-1.5 py-0.5 text-[10px] font-bold text-white">Active</span>
+                    </div>
+                    <p className="mt-1 font-mono text-xs text-[#475569]">PAN: {userPan || 'Not linked'}</p>
+                    <p className="mt-1 text-[11px] font-semibold text-[#9A4A07]">
+                      Assessment Year {CURRENT_ASSESSMENT_YEAR}
+                    </p>
+                  </div>
+                  <div className="mt-2 space-y-1">
+                    <Link
+                      href="/verify-pan"
+                      onClick={() => {
+                        localStorage.removeItem('verified_pan');
+                        localStorage.removeItem('verified_name');
+                        localStorage.removeItem('parsedTaxData');
+                        setFilingMenuOpen(false);
+                      }}
+                      className="block rounded-lg px-3 py-2 text-xs font-semibold text-[#092645] hover:bg-[#F5F7FA]"
                     >
-                      {/* Active profile */}
-                      <div className="p-3 bg-indigo-50/70 border border-indigo-100 rounded-xl flex items-start justify-between">
-                        <div>
-                          <div className="text-sm font-bold text-indigo-950 flex items-center gap-1.5">
-                            {userName}
-                            <span className="text-[10px] font-semibold bg-indigo-200/80 text-indigo-800 px-1.5 py-0.5 rounded">Active</span>
-                          </div>
-                          <div className="text-xs text-slate-500 mt-0.5">
-                            PAN: <span className="font-mono font-medium text-slate-700">{userPan || 'Not Available'}</span>
-                          </div>
-                          <div className="text-[11px] text-indigo-600 font-medium mt-1">
-                            Assessment Year {CURRENT_ASSESSMENT_YEAR}
-                          </div>
-                        </div>
-                        <div className="h-5 w-5 rounded-full bg-indigo-600 text-white flex items-center justify-center shrink-0 mt-0.5">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                        </div>
-                      </div>
-
-                      <div className="mt-2 space-y-1">
-                        <Link
-                          href="/verify-pan"
-                          onClick={() => {
-                            localStorage.removeItem('verified_pan');
-                            localStorage.removeItem('verified_name');
-                            localStorage.removeItem('parsedTaxData');
-                            setFilingDropdownOpen(false);
-                          }}
-                          className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl hover:bg-slate-50 text-xs font-semibold text-indigo-600 transition-colors"
-                        >
-                          <span className="text-base leading-none">+</span> File for another person / family member
-                        </Link>
-                        <Link
-                          href="/export"
-                          onClick={() => setFilingDropdownOpen(false)}
-                          className="flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-slate-50 text-xs font-medium text-slate-700 transition-colors"
-                        >
-                          <span>View All Returns & Acknowledgements</span>
-                          <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
-                        </Link>
-                      </div>
-                    </motion.div>
-                  </>
-                )}
-              </AnimatePresence>
+                      + Switch PAN / File for family member
+                    </Link>
+                    <Link
+                      href="/export"
+                      onClick={() => setFilingMenuOpen(false)}
+                      className="flex items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-[#475569] hover:bg-[#F5F7FA] hover:text-[#092645]"
+                    >
+                      <span>Filing status &amp; downloads</span>
+                      <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-4">
-            {/* AI Tax Assistant Pill / Button */}
-            <Link 
-              href="/chat" 
-              className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-gradient-to-r from-indigo-50 to-orange-50 border border-indigo-200/70 hover:border-indigo-300 text-indigo-700 transition-all text-xs font-semibold shadow-xs hover:shadow-sm"
-              title="Ask AI Tax Assistant"
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            {/* Assessment Year Pill */}
+            <span className="hidden rounded-md border border-[#E2E8F0] bg-[#F5F7FA] px-2.5 py-1.5 text-xs font-bold text-[#092645] md:inline-flex">
+              AY {CURRENT_ASSESSMENT_YEAR}
+            </span>
+
+            {/* AI Studio Shortcut */}
+            <Link
+              href="/chat"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#F58220]/40 bg-[#FFF2E6] px-3 py-1.5 text-xs font-bold text-[#092645] transition-colors hover:bg-[#F58220]/20"
             >
-              <Sparkles className="h-4 w-4 text-amber-500 shrink-0" />
-              <span className="hidden sm:inline">Ask AI Tax Assistant</span>
+              <Sparkles className="h-3.5 w-3.5 text-[#9A4A07]" aria-hidden="true" />
+              <span className="hidden sm:inline">AI Tax Studio</span>
             </Link>
 
-            {/* User Profile Avatar with dropdown */}
+            {/* Notifications */}
             <div className="relative">
               <button
+                type="button"
+                aria-expanded={notifOpen}
+                aria-label="Notifications"
                 onClick={() => {
-                  setUserMenuOpen(!userMenuOpen);
-                  setFilingDropdownOpen(false);
+                  setNotifOpen((p) => !p);
+                  setUserMenuOpen(false);
+                  setFilingMenuOpen(false);
                 }}
-                className="h-9 w-9 rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-300/80 flex items-center justify-center text-xs font-bold text-slate-700 transition-colors shadow-xs"
+                className="relative grid size-10 cursor-pointer place-items-center rounded-lg border border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F5F7FA] hover:text-[#092645]"
+              >
+                <Bell className="h-4 w-4" aria-hidden="true" />
+                <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-[#F58220]" aria-hidden="true" />
+              </button>
+
+              {notifOpen && (
+                <div className="absolute right-0 z-50 mt-2 w-72 rounded-xl border border-[#E2E8F0] bg-white p-3 shadow-xl sm:w-80">
+                  <p className="border-b border-[#E2E8F0] pb-2 font-heading text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                    Workspace Updates
+                  </p>
+                  <div className="mt-2 space-y-2">
+                    {notifications.map((n) => (
+                      <Link
+                        key={n.id}
+                        href={n.href}
+                        onClick={() => setNotifOpen(false)}
+                        className="block rounded-lg border border-[#E2E8F0] bg-[#F5F7FA] p-3 transition-colors hover:border-[#092645]"
+                      >
+                        <p className="text-xs font-bold text-[#092645]">{n.title}</p>
+                        <p className="mt-1 text-xs text-[#475569]">{n.detail}</p>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Profile Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                aria-expanded={userMenuOpen}
+                aria-label="Account menu"
+                onClick={() => {
+                  setUserMenuOpen((p) => !p);
+                  setNotifOpen(false);
+                  setFilingMenuOpen(false);
+                }}
+                className="grid size-10 cursor-pointer place-items-center rounded-lg bg-[#092645] text-xs font-bold text-white transition-colors hover:bg-[#153B60]"
               >
                 {userInitials}
               </button>
 
-              <AnimatePresence>
-                {userMenuOpen && (
-                  <>
-                    <div 
-                      className="fixed inset-0 z-40" 
-                      onClick={() => setUserMenuOpen(false)} 
-                    />
-                    <motion.div
-                      initial={{ opacity: 0, y: 6, scale: 0.98 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 6, scale: 0.98 }}
-                      transition={{ duration: 0.15 }}
-                      className="absolute right-0 mt-2 w-72 sm:w-80 bg-white rounded-2xl shadow-2xl border border-slate-200/90 z-50 overflow-hidden divide-y divide-slate-100 text-sm"
-                    >
-                      {/* 1. My Tax Returns */}
-                      <Link
-                        href="/export"
-                        onClick={() => setUserMenuOpen(false)}
-                        className="block px-6 py-3.5 text-slate-800 hover:bg-slate-50 transition-colors font-medium text-[13px] sm:text-sm"
-                      >
-                        My Tax Returns
-                      </Link>
-
-                      {/* 2. Profile */}
+              {userMenuOpen && (
+                <div className="absolute right-0 z-50 mt-2 w-64 overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-xl">
+                  <div className="border-b border-[#E2E8F0] bg-[#F5F7FA] px-4 py-3">
+                    <p className="truncate font-heading text-sm font-bold text-[#092645]">{userName}</p>
+                    {userEmail && <p className="truncate text-xs text-[#64748B]">{userEmail}</p>}
+                  </div>
+                  <div className="divide-y divide-[#E2E8F0] text-sm">
+                    <div className="py-1">
                       <Link
                         href="/verify-pan"
                         onClick={() => setUserMenuOpen(false)}
-                        className="block px-6 py-3.5 text-slate-800 hover:bg-slate-50 transition-colors font-medium text-[13px] sm:text-sm"
+                        className="block px-4 py-2.5 text-xs font-medium text-[#092645] hover:bg-[#F5F7FA]"
                       >
-                        Profile
+                        PAN &amp; Profile Details
                       </Link>
-
-                      {/* 3. My Orders */}
-                      <Link
-                        href="/select-plan"
-                        onClick={() => setUserMenuOpen(false)}
-                        className="block px-6 py-3.5 text-slate-800 hover:bg-slate-50 transition-colors font-medium text-[13px] sm:text-sm"
-                      >
-                        My Orders
-                      </Link>
-
-                      {/* 4. My Rewards */}
-                      <Link
-                        href="/select-plan"
-                        onClick={() => setUserMenuOpen(false)}
-                        className="block px-6 py-3.5 text-slate-800 hover:bg-slate-50 transition-colors font-medium text-[13px] sm:text-sm"
-                      >
-                        My Rewards
-                      </Link>
-
-                      {/* 5. Advanced Options */}
-                      <div className="block px-6 py-3 text-slate-800 font-semibold text-[13px] sm:text-sm bg-slate-50/50">
-                        Advanced Options
-                      </div>
-
-                      {/* 6. Prepare Rectification JSON U/S 139(9) */}
                       <Link
                         href="/export"
                         onClick={() => setUserMenuOpen(false)}
-                        className="block px-6 py-3.5 text-slate-800 hover:bg-slate-50 transition-colors font-medium text-[13px] sm:text-sm"
+                        className="block px-4 py-2.5 text-xs font-medium text-[#092645] hover:bg-[#F5F7FA]"
                       >
-                        Prepare Rectification JSON U/S 139(9)
+                        My Tax Returns &amp; Status
                       </Link>
-
-                      {/* 7. Import Prefill JSON */}
                       <Link
-                        href="/upload"
+                        href="/select-plan"
                         onClick={() => setUserMenuOpen(false)}
-                        className="block px-6 py-3.5 text-slate-800 hover:bg-slate-50 transition-colors font-medium text-[13px] sm:text-sm"
+                        className="block px-4 py-2.5 text-xs font-medium text-[#092645] hover:bg-[#F5F7FA]"
                       >
-                        Import Prefill JSON
+                        Filing Plan Checkout
                       </Link>
-
-                      {/* 8. Check ITR Status */}
                       <Link
                         href="/refund"
                         onClick={() => setUserMenuOpen(false)}
-                        className="block px-6 py-3.5 text-slate-800 hover:bg-slate-50 transition-colors font-medium text-[13px] sm:text-sm"
+                        className="block px-4 py-2.5 text-xs font-medium text-[#092645] hover:bg-[#F5F7FA]"
                       >
-                        Check ITR Status
+                        Refund Status Guidance
                       </Link>
-
-                      {/* 9. Tax filing from experts */}
+                    </div>
+                    <div className="py-1">
                       <Link
-                        href="/review"
+                        href="/trust"
                         onClick={() => setUserMenuOpen(false)}
-                        className="block px-6 py-3.5 text-slate-800 hover:bg-slate-50 transition-colors font-medium text-[13px] sm:text-sm"
+                        className="flex items-center gap-2 px-4 py-2.5 text-xs font-medium text-[#475569] hover:bg-[#F5F7FA] hover:text-[#092645]"
                       >
-                        Tax filing from experts
+                        <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Security &amp; Privacy</span>
                       </Link>
-
-                      {/* 10. Need Help? */}
-                      <Link
-                        href="/chat"
-                        onClick={() => setUserMenuOpen(false)}
-                        className="block px-6 py-3.5 text-slate-800 hover:bg-slate-50 transition-colors font-medium text-[13px] sm:text-sm"
-                      >
-                        Need Help?
-                      </Link>
-
-                      {/* 11. Logout */}
                       <button
+                        type="button"
                         onClick={handleLogout}
-                        className="w-full text-left px-6 py-3.5 text-slate-800 hover:bg-rose-50 hover:text-rose-600 transition-colors font-medium text-[13px] sm:text-sm"
+                        className="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-xs font-semibold text-[#B91C1C] hover:bg-[#FEF2F2]"
                       >
-                        Logout
+                        <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Log out</span>
                       </button>
-                    </motion.div>
-                  </>
-                )}
-              </AnimatePresence>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </header>
 
-        <main className="flex-1 p-4 md:p-8 relative">
-          <div className="absolute inset-0 dot-pattern opacity-30 pointer-events-none -z-10" />
-          <div className="absolute inset-0 bg-gradient-to-b from-primary/[0.03] via-transparent to-transparent pointer-events-none -z-10" />
-
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35 }}
-            className="max-w-7xl mx-auto"
-          >
-            <DashboardNameContext.Provider value={userName}>
-              {children}
-            </DashboardNameContext.Provider>
-          </motion.div>
+        {/* Main Content Area */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8">
+          <div className="mx-auto max-w-6xl">
+            <DashboardNameContext.Provider value={userName}>{children}</DashboardNameContext.Provider>
+          </div>
         </main>
       </div>
     </div>

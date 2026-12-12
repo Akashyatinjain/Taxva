@@ -1,7 +1,10 @@
-"use client";
+'use client';
+
 import React, { useState } from 'react';
 import { PublicFooter } from '@/components/PublicFooter';
 import { PublicHeader } from '@/components/PublicHeader';
+import { Badge, Card, FormField, Input } from '@/components/ui';
+import { formatINR } from '@/lib/format';
 
 export default function SIPCalculator() {
   const [investment, setInvestment] = useState<number | ''>('');
@@ -13,47 +16,94 @@ export default function SIPCalculator() {
   const currentYears = Number(years) || 0;
 
   const months = currentYears * 12;
-  const i = currentRate / 100 / 12;
-  const futureValue = currentInvestment * ((Math.pow(1 + i, months) - 1) / (i || 1)) * (1 + i);
+  const monthlyRate = currentRate / 100 / 12;
+  const futureValue =
+    months === 0
+      ? 0
+      : monthlyRate === 0
+      ? currentInvestment * months
+      : currentInvestment * ((Math.pow(1 + monthlyRate, months) - 1) / monthlyRate) * (1 + monthlyRate);
   const investedAmount = currentInvestment * months;
-  const estReturns = futureValue - investedAmount;
+  const estReturns = Math.max(0, futureValue - investedAmount);
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex min-h-screen flex-col bg-white text-[#092645]">
       <PublicHeader />
-      <main className="mx-auto w-full max-w-4xl px-5 py-10 sm:px-8 sm:py-14">
-        <h1 className="text-3xl font-bold text-slate-800 mb-8">SIP Calculator</h1>
-        <div className="grid md:grid-cols-2 gap-8">
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-6">
-            <div>
-              <label className="block text-sm font-semibold mb-2">Monthly Investment (₹)</label>
-              <input type="number" value={investment} onChange={e => setInvestment(e.target.value === '' ? '' : Number(e.target.value))} className="w-full border p-3 rounded-lg" />
-            </div>
-            <div>
-              <label className="block text-sm font-semibold mb-2">Expected Return Rate (p.a %)</label>
-              <input type="number" value={rate} onChange={e => setRate(e.target.value === '' ? '' : Number(e.target.value))} className="w-full border p-3 rounded-lg" />
-            </div>
-            <div>
-              <label className="block text-sm font-semibold mb-2">Time Period (Years)</label>
-              <input type="number" value={years} onChange={e => setYears(e.target.value === '' ? '' : Number(e.target.value))} className="w-full border p-3 rounded-lg" />
-            </div>
+
+      <main className="flex-1">
+        <section className="border-b border-[#E2E8F0] bg-[#092645] py-12 text-white sm:py-14">
+          <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+            <Badge variant="orange">Wealth &amp; Mutual Fund Planner</Badge>
+            <h1 className="mt-3 font-heading text-3xl font-extrabold tracking-tight sm:text-4xl">
+              SIP Calculator
+            </h1>
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
+              Model systematic monthly investments, estimated compounding returns, and total projected maturity value.
+            </p>
           </div>
-          <div className="bg-slate-900 p-8 rounded-2xl text-white shadow-xl flex flex-col justify-center space-y-6">
-            <div>
-              <p className="text-slate-400 text-sm">Invested Amount</p>
-              <p className="text-2xl font-bold">₹{Math.round(investedAmount).toLocaleString('en-IN')}</p>
-            </div>
-            <div>
-              <p className="text-slate-400 text-sm">Est. Returns</p>
-              <p className="text-2xl font-bold text-emerald-400">?{Math.round(estReturns).toLocaleString('en-IN')}</p>
-            </div>
-            <div className="pt-4 border-t border-slate-700">
-              <p className="text-slate-400 text-sm">Total Value</p>
-              <p className="text-4xl font-bold">?{Math.round(futureValue).toLocaleString('en-IN')}</p>
-            </div>
+        </section>
+
+        <div className="mx-auto grid max-w-5xl items-start gap-6 px-4 py-10 sm:px-6 md:grid-cols-2 lg:px-8">
+          <Card className="space-y-5 p-6">
+            <FormField label="Monthly Investment (₹)" htmlFor="sip-investment">
+              <Input
+                id="sip-investment"
+                type="number"
+                min="0"
+                placeholder="0"
+                value={investment}
+                onChange={(e) => setInvestment(e.target.value === '' ? '' : Number(e.target.value))}
+              />
+            </FormField>
+
+            <FormField label="Expected Return Rate (p.a. %)" htmlFor="sip-rate">
+              <Input
+                id="sip-rate"
+                type="number"
+                min="0"
+                max="50"
+                step="0.1"
+                placeholder="12"
+                value={rate}
+                onChange={(e) => setRate(e.target.value === '' ? '' : Number(e.target.value))}
+              />
+            </FormField>
+
+            <FormField label="Investment Horizon (Years)" htmlFor="sip-years">
+              <Input
+                id="sip-years"
+                type="number"
+                min="0"
+                max="60"
+                placeholder="10"
+                value={years}
+                onChange={(e) => setYears(e.target.value === '' ? '' : Number(e.target.value))}
+              />
+            </FormField>
+          </Card>
+
+          <div className="rounded-xl bg-[#092645] p-6 text-white shadow-sm sm:p-7">
+            <h2 className="font-heading text-lg font-bold text-[#FFA654]">Projected SIP Value</h2>
+            <p className="mt-1 text-xs text-slate-300">Illustrative monthly compounding calculation</p>
+
+            <dl className="mt-6 space-y-4">
+              <div className="flex items-center justify-between border-b border-white/15 pb-3">
+                <dt className="text-sm text-slate-300">Invested Amount</dt>
+                <dd className="font-heading text-xl font-bold tabular-nums">{formatINR(investedAmount)}</dd>
+              </div>
+              <div className="flex items-center justify-between border-b border-white/15 pb-3">
+                <dt className="text-sm text-slate-300">Estimated Returns</dt>
+                <dd className="font-heading text-xl font-bold text-[#FFA654] tabular-nums">{formatINR(estReturns)}</dd>
+              </div>
+              <div className="flex items-center justify-between pt-1">
+                <dt className="text-sm font-semibold text-white">Total Value</dt>
+                <dd className="font-heading text-2xl font-extrabold text-white tabular-nums">{formatINR(futureValue)}</dd>
+              </div>
+            </dl>
           </div>
         </div>
       </main>
+
       <PublicFooter />
     </div>
   );

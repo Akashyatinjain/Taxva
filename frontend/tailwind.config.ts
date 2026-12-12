@@ -9,35 +9,40 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        background: "var(--background)",
-        foreground: "var(--foreground)",
+        navy: "#092645",
+        "deep-blue": "#153B60",
+        orange: "#F58220",
+        "orange-soft": "#FFF2E6",
+        "soft-white": "#F5F7FA",
+        slate: "#64748B",
+        border: "#E2E8F0",
         primary: {
-          DEFAULT: "#0c396c",
-          foreground: "#ffffff",
+          DEFAULT: "#092645",
+          foreground: "#FFFFFF",
         },
-        destructive: {
-          DEFAULT: "hsl(0, 80%, 60%)",
-          foreground: "#ffffff",
+        secondary: {
+          DEFAULT: "#153B60",
+          foreground: "#FFFFFF",
         },
-        success: {
-          DEFAULT: "hsl(145, 70%, 50%)",
-          foreground: "#ffffff",
+        accent: {
+          DEFAULT: "#FFF2E6",
+          foreground: "#092645",
         },
-        muted: {
-          DEFAULT: "hsla(225, 20%, 30%, 0.5)",
-          foreground: "hsl(225, 15%, 65%)",
-        },
-        card: {
-          DEFAULT: "hsla(225, 20%, 16%, 0.6)",
-          foreground: "hsl(0, 0%, 95%)",
-        }
       },
-      backgroundImage: {
-        'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
-        'gradient-conic': 'conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))',
+      fontFamily: {
+        sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
+        heading: ["var(--font-heading)", "var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
+        hindi: ["var(--font-devanagari)", "var(--font-sans)", "sans-serif"],
+      },
+      borderRadius: {
+        sm: "6px",
+        md: "8px",
+        lg: "10px",
+        xl: "12px",
       },
     },
   },
   plugins: [],
 };
+
 export default config;

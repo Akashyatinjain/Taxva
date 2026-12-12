@@ -1,44 +1,13 @@
-﻿"use client";
+'use client';
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, BriefcaseBusiness, FileText, TrendingUp } from 'lucide-react';
+import { ArrowRight, BriefcaseBusiness, Check, FileText, TrendingUp } from 'lucide-react';
 import { PublicFooter } from '@/components/PublicFooter';
 import { PublicHeader } from '@/components/PublicHeader';
+import { Badge, Card } from '@/components/ui';
 import { serviceInquiryHref } from '@/lib/marketing';
-
-const plans = [
-  {
-    name: 'Salary',
-    icon: FileText,
-    coverage: 'Salary and Form 16',
-    description: 'Upload Form 16 PDFs from one or more employers, review the extracted details, and compare tax regimes.',
-    price: 'See checkout',
-    pricingNote: 'Proposed filing price including GST. Start preparation for free.',
-    href: '/upload',
-    action: 'Start preparation',
-  },
-  {
-    name: 'Investments',
-    icon: TrendingUp,
-    coverage: 'Domestic shares and mutual funds',
-    description: 'Ask about reviewing investment statements and reporting capital gains or losses.',
-    price: 'Request a quote',
-    pricingNote: 'Pricing depends on the statements and transactions that need review.',
-    href: serviceInquiryHref('the Investments plan'),
-    action: 'Ask about investment filing',
-  },
-  {
-    name: 'Specialist',
-    icon: BriefcaseBusiness,
-    coverage: 'Business, freelance, trading, crypto, or foreign income',
-    description: 'Discuss your income sources and what documentation or specialist review is needed.',
-    price: 'Request a quote',
-    pricingNote: 'Pricing depends on the scope of specialist work.',
-    href: serviceInquiryHref('the Specialist plan'),
-    action: 'Ask about specialist filing',
-  },
-];
+import { formatPrice, usePaymentPlans } from '@/lib/payu';
 
 const incomeOptions = [
   { label: 'Salary or Form 16', tier: 0 },
@@ -48,88 +17,231 @@ const incomeOptions = [
 ];
 
 export default function PricingPage() {
+  const { plans: livePlans } = usePaymentPlans();
   const [selected, setSelected] = useState<string[]>([]);
+
+  const salariedTotal = livePlans?.salaried.total ?? 497;
+  const planningTotal = livePlans?.salaried_with_planning.total ?? 1086;
+  const expertTotal = livePlans?.expert.total ?? 4718;
+  const callTotal = livePlans?.guidance_call.total ?? 236;
+
+  const plans = [
+    {
+      name: 'Salary (ITR-1)',
+      icon: FileText,
+      coverage: 'Salary, Form 16 & interest income up to ₹50L',
+      description:
+        'Upload Form 16 PDFs from up to five employers, review extracted salary and TDS figures, and compare Old vs New regimes.',
+      price: formatPrice(salariedTotal),
+      pricingNote: `Includes 18% GST. Add tax planning for ${formatPrice(planningTotal)} total. Start preparation free.`,
+      features: [
+        'Multi-employer Form 16 extraction',
+        'Section 87A & marginal relief check',
+        'PayU checkout before filing/export',
+      ],
+      href: '/upload',
+      action: 'Start Preparation',
+      external: false,
+      highlighted: true,
+    },
+    {
+      name: 'Investments (ITR-2)',
+      icon: TrendingUp,
+      coverage: 'Domestic shares, mutual funds & capital gains',
+      description:
+        'Request a quote to review broker statements, compute short-term and long-term capital gains, and prepare ITR-2.',
+      price: 'Request Quote',
+      pricingNote: 'Pricing depends on the number of statements and transactions that require review.',
+      features: [
+        'Automatic capital gains detection in review',
+        'STCG & LTCG statement scoping',
+        'Dedicated quote before commitment',
+      ],
+      href: serviceInquiryHref('the Investments plan'),
+      action: 'Ask About Investment Filing',
+      external: true,
+      highlighted: false,
+    },
+    {
+      name: 'Specialist (ITR-3/4)',
+      icon: BriefcaseBusiness,
+      coverage: 'Business, freelance, F&O, crypto, or foreign income',
+      description:
+        'Discuss your income sources and receive tailored support for presumptive taxation, trading books, VDA, or NRI disclosures.',
+      price: 'Request Quote',
+      pricingNote: 'Pricing depends on the scope of specialist compliance and CA review.',
+      features: [
+        'Business & freelance return scoping',
+        'Crypto / VDA & foreign asset enquiries',
+        'CA review availability check',
+      ],
+      href: serviceInquiryHref('the Specialist plan'),
+      action: 'Ask About Specialist Filing',
+      external: true,
+      highlighted: false,
+    },
+  ];
+
   const recommendedTier = incomeOptions.reduce(
-    (tier, option) => selected.includes(option.label) ? Math.max(tier, option.tier) : tier,
+    (tier, option) => (selected.includes(option.label) ? Math.max(tier, option.tier) : tier),
     -1,
   );
   const recommended = plans[recommendedTier];
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen flex-col bg-white text-[#092645]">
       <PublicHeader />
 
-      <main className="mx-auto max-w-6xl px-4 pb-20 pt-12 sm:px-6 sm:pt-16">
-        <div className="mb-9 max-w-2xl">
-          <h1 className="text-4xl font-extrabold tracking-tight sm:text-5xl">Filing plans and pricing</h1>
-          <p className="mt-4 text-lg text-slate-600">Start with Form 16 preparation. Returns that include investments or require specialist review are priced by complexity.</p>
-        </div>
-
-        <section className="mb-10 grid gap-5 rounded-3xl bg-brand-deep p-5 text-white sm:p-7 lg:grid-cols-2" aria-labelledby="plan-finder">
-          <fieldset>
-            <legend id="plan-finder" className="text-xl font-bold">Find your plan</legend>
-            <p className="mt-1 text-sm text-slate-300">Select all the income sources that apply.</p>
-            <div className="mt-4 grid gap-2 sm:grid-cols-2">
-              {incomeOptions.map(({ label }) => (
-                <label key={label} className="flex cursor-pointer items-center gap-2 rounded-xl border border-white/20 px-3 py-2.5 text-sm hover:bg-white/10 has-checked:border-brand-orange has-checked:bg-white/10">
-                  <input
-                    type="checkbox"
-                    className="size-4 shrink-0 accent-brand-orange"
-                    checked={selected.includes(label)}
-                    onChange={(event) => {
-                      const checked = event.target.checked;
-                      setSelected((previous) => checked ? [...previous, label] : previous.filter((item) => item !== label));
-                    }}
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <div className="flex min-h-28 flex-col justify-center rounded-2xl bg-white/10 p-4 sm:p-5">
-            <div aria-live="polite" aria-atomic="true">
-              {recommended ? (
-                <>
-                  <p className="text-xs font-semibold text-brand-orange-light">Suggested plan</p>
-                  <p className="mt-1 text-lg font-bold">{recommended.name}</p>
-                  <p className="mt-1 text-sm text-slate-200">{recommended.pricingNote}</p>
-                </>
-              ) : (
-                <p className="text-sm text-slate-200">Your suggested plan will appear here.</p>
-              )}
-            </div>
-            {recommended && (
-              <a className="mt-3 self-start text-sm font-semibold text-brand-orange-light underline-offset-4 hover:underline" href={`#plan-${recommendedTier}`}>
-                View {recommended.name} plan
-              </a>
-            )}
+      <main className="flex-1">
+        <section className="border-b border-[#E2E8F0] bg-[#F5F7FA] py-12 sm:py-16">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+            <Badge variant="orange">Filing Plans &amp; Pricing</Badge>
+            <h1 className="mt-3 font-heading text-3xl font-extrabold tracking-tight text-[#092645] sm:text-5xl">
+              Clear pricing aligned with your income sources
+            </h1>
+            <p className="mt-4 max-w-2xl text-base leading-relaxed text-[#475569] sm:text-lg">
+              Begin Form 16 preparation free. Salaried ITR-1 checkout is priced transparently with GST, while investment and specialist filings are scoped upfront.
+            </p>
           </div>
         </section>
 
-        <section className="grid gap-4 md:grid-cols-3" aria-label="Compare filing plans">
-          {plans.map(({ name, icon: Icon, coverage, description, price, pricingNote, href, action }, index) => (
-            <article key={name} id={`plan-${index}`} className="flex scroll-mt-24 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm target:border-indigo-500 target:ring-2 target:ring-indigo-100 sm:p-6">
-              <Icon size={24} className="mb-4 text-indigo-700" aria-hidden="true" />
-              <h2 className="text-xl font-bold">{name}</h2>
-              <p className="mt-1 text-sm font-semibold text-slate-700">{coverage}</p>
-              <p className="mt-3 text-sm text-slate-600">{description}</p>
-              <div className="mt-auto pt-6">
-                <p className="text-2xl font-bold tracking-tight">{price}</p>
-                <p className="mb-4 mt-1 text-sm text-slate-600">{pricingNote}</p>
-                {index === 0 ? (
-                  <Link href={href} className="inline-flex items-center gap-2 font-semibold text-indigo-700 hover:underline">
-                    {action} <ArrowRight size={16} aria-hidden="true" />
-                  </Link>
+        <div className="mx-auto max-w-6xl space-y-10 px-4 py-12 sm:px-6 lg:px-8">
+          {/* Interactive Plan Finder */}
+          <section
+            aria-labelledby="plan-finder"
+            className="grid gap-6 rounded-xl bg-[#092645] p-6 text-white sm:p-8 lg:grid-cols-12"
+          >
+            <fieldset className="lg:col-span-7">
+              <legend id="plan-finder" className="font-heading text-xl font-bold">
+                Find your recommended plan
+              </legend>
+              <p className="mt-1 text-sm text-slate-300">Select all income sources that apply to your assessment year.</p>
+              <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+                {incomeOptions.map(({ label }) => {
+                  const checked = selected.includes(label);
+                  return (
+                    <label
+                      key={label}
+                      className={`flex min-h-[46px] cursor-pointer items-center gap-3 rounded-lg border px-3.5 py-2.5 text-sm transition-colors ${
+                        checked
+                          ? 'border-[#F58220] bg-[#153B60] text-white'
+                          : 'border-white/20 bg-white/5 text-slate-200 hover:bg-white/10'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        className="size-4 shrink-0 accent-[#F58220]"
+                        checked={checked}
+                        onChange={(event) => {
+                          const isChecked = event.target.checked;
+                          setSelected((prev) =>
+                            isChecked ? [...prev, label] : prev.filter((item) => item !== label),
+                          );
+                        }}
+                      />
+                      <span>{label}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            <div className="flex min-h-32 flex-col justify-center rounded-xl border border-white/15 bg-[#153B60]/70 p-5 lg:col-span-5">
+              <div aria-live="polite" aria-atomic="true">
+                {recommended ? (
+                  <>
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#FFA654]">Suggested Plan</p>
+                    <p className="mt-1.5 font-heading text-xl font-bold text-white">{recommended.name}</p>
+                    <p className="mt-1 text-sm text-slate-200">{recommended.pricingNote}</p>
+                  </>
                 ) : (
-                  <a href={href} className="inline-flex items-center gap-2 font-semibold text-indigo-700 hover:underline">
-                    {action} <ArrowRight size={16} aria-hidden="true" />
-                  </a>
+                  <p className="text-sm text-slate-200">
+                    Select one or more income types to highlight the plan suited to your return.
+                  </p>
                 )}
               </div>
-            </article>
-          ))}
-        </section>
+              {recommended && (
+                <a
+                  className="mt-4 inline-flex items-center gap-1.5 self-start text-sm font-bold text-[#FFA654] underline-offset-4 hover:underline"
+                  href={`#plan-${recommendedTier}`}
+                >
+                  <span>Jump to {recommended.name}</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </a>
+              )}
+            </div>
+          </section>
+
+          {/* Plan Cards */}
+          <section className="grid gap-6 md:grid-cols-3" aria-label="Compare filing plans">
+            {plans.map(({ name, icon: Icon, coverage, description, price, pricingNote, features, href, action, external, highlighted }, index) => (
+              <article
+                key={name}
+                id={`plan-${index}`}
+                className={`flex scroll-mt-24 flex-col rounded-xl bg-white p-6 transition-all target:ring-2 target:ring-[#F58220] ${
+                  highlighted ? 'border-2 border-[#092645] shadow-md' : 'border border-[#E2E8F0] shadow-xs'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="grid size-10 place-items-center rounded-lg bg-[#FFF2E6] text-[#9A4A07]">
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  {highlighted && <Badge variant="orange">Standard ITR-1</Badge>}
+                </div>
+
+                <h2 className="mt-4 font-heading text-xl font-bold text-[#092645]">{name}</h2>
+                <p className="mt-1 text-xs font-semibold text-[#153B60]">{coverage}</p>
+                <p className="mt-3 text-sm leading-relaxed text-[#475569]">{description}</p>
+
+                <ul className="mt-5 space-y-2 border-t border-[#E2E8F0] pt-5 text-xs text-[#475569] sm:text-sm">
+                  {features.map((feat) => (
+                    <li key={feat} className="flex items-start gap-2">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#F58220]" aria-hidden="true" />
+                      <span>{feat}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="mt-auto pt-6">
+                  <p className="font-heading text-2xl font-extrabold tracking-tight text-[#092645] tabular-nums">
+                    {price}
+                  </p>
+                  <p className="mt-1 mb-5 text-xs leading-relaxed text-[#64748B]">{pricingNote}</p>
+                  {external ? (
+                    <a href={href} className="btn-secondary w-full">
+                      <span>{action}</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <Link href={href} className={highlighted ? 'btn-primary w-full' : 'btn-navy w-full'}>
+                      <span>{action}</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  )}
+                </div>
+              </article>
+            ))}
+          </section>
+
+          {/* Optional Add-ons Strip */}
+          <Card subtle className="p-6">
+            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+              <div>
+                <h2 className="font-heading text-lg font-bold text-[#092645]">
+                  Need live guidance or CA-assisted filing?
+                </h2>
+                <p className="mt-1 text-sm text-[#475569]">
+                  During return review you can book a 30-minute live guidance call ({formatPrice(callTotal)} incl. GST) or full Expert Filing assistance ({formatPrice(expertTotal)} incl. GST).
+                </p>
+              </div>
+              <Link href="/select-plan" className="btn-navy shrink-0">
+                Go to Checkout
+              </Link>
+            </div>
+          </Card>
+        </div>
       </main>
+
       <PublicFooter />
     </div>
   );

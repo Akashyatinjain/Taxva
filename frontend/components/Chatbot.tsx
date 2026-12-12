@@ -10,10 +10,11 @@ import {
   Maximize2,
   Trash2,
   Loader2,
-  ChevronRight
+  ChevronRight,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { BRAND_NAME } from '@/lib/brand';
+import { MOTION_EASE } from '@/lib/motion';
 
 export interface ChatMessage {
   role: 'user' | 'assistant';
@@ -30,8 +31,7 @@ export default function Chatbot({ isOpen, onOpenChange }: ChatbotProps) {
 
   const initialGreeting: ChatMessage = {
     role: 'assistant',
-    content:
-      `Hi, I’m the **${BRAND_NAME} AI assistant**. Ask me about Form 16, tax regimes, or common tax terms.`
+    content: `Hello! I am the **${BRAND_NAME} AI assistant**. Ask me about Form 16, Old vs New tax regimes, Section 80C/80D deductions, or ITR timelines.`,
   };
 
   const [messages, setMessages] = useState<ChatMessage[]>([initialGreeting]);
@@ -51,10 +51,10 @@ export default function Chatbot({ isOpen, onOpenChange }: ChatbotProps) {
   }, [messages, isLoading, isOpen]);
 
   const quickPrompts = [
-    { label: '⚖️ Old vs New Regime', text: 'Which regime is better for my salary: Old or New?' },
-    { label: '💰 Max Deductions', text: 'What deductions can I claim under Section 80C and 80D?' },
-    { label: '🏠 HRA Exemption', text: 'How is HRA exemption calculated?' },
-    { label: '🗓️ ITR Deadlines', text: 'What is the ITR filing deadline and late fee penalty?' },
+    { label: 'Old vs New Regime', text: 'Which regime is better for my salary: Old or New?' },
+    { label: '80C & 80D Limits', text: 'What deductions can I claim under Section 80C and 80D?' },
+    { label: 'HRA Exemption', text: 'How is HRA exemption calculated?' },
+    { label: 'ITR Deadlines', text: 'What is the ITR filing deadline and late fee penalty?' },
   ];
 
   const handleSendMessage = async (textToSend?: string) => {
@@ -82,7 +82,7 @@ export default function Chatbot({ isOpen, onOpenChange }: ChatbotProps) {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          messages: newHistory.map(m => ({ role: m.role, content: m.content })),
+          messages: newHistory.map((m) => ({ role: m.role, content: m.content })),
         }),
       });
 
@@ -116,25 +116,24 @@ export default function Chatbot({ isOpen, onOpenChange }: ChatbotProps) {
     router.push('/chat');
   };
 
-  // Simple Markdown renderer for bullet points, bold text, headings
   const renderFormattedText = (content: string) => {
     const lines = content.split('\n');
     return (
       <div className="space-y-1.5 text-[13.5px] leading-relaxed">
         {lines.map((line, idx) => {
           if (!line.trim()) {
-            return <div key={idx} className="h-1.5" />;
+            return <div key={idx} className="h-1" />;
           }
           if (line.startsWith('### ')) {
             return (
-              <h4 key={idx} className="font-bold text-slate-900 text-sm mt-2 mb-1 flex items-center gap-1.5">
+              <h4 key={idx} className="mt-2 mb-1 font-heading text-sm font-bold text-[#092645]">
                 {line.replace('### ', '')}
               </h4>
             );
           }
           if (line.startsWith('**') && line.endsWith('**')) {
             return (
-              <p key={idx} className="font-bold text-slate-800">
+              <p key={idx} className="font-bold text-[#092645]">
                 {line.replace(/\*\*/g, '')}
               </p>
             );
@@ -143,10 +142,12 @@ export default function Chatbot({ isOpen, onOpenChange }: ChatbotProps) {
             const raw = line.substring(2);
             return (
               <div key={idx} className="flex items-start gap-2 pl-1">
-                <span className="text-indigo-600 font-bold shrink-0 mt-0.5">•</span>
-                <span dangerouslySetInnerHTML={{
-                  __html: raw.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-                }} />
+                <span className="mt-0.5 shrink-0 font-bold text-[#F58220]">•</span>
+                <span
+                  dangerouslySetInnerHTML={{
+                    __html: raw.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-[#092645]">$1</strong>'),
+                  }}
+                />
               </div>
             );
           }
@@ -154,7 +155,7 @@ export default function Chatbot({ isOpen, onOpenChange }: ChatbotProps) {
             <p
               key={idx}
               dangerouslySetInnerHTML={{
-                __html: line.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                __html: line.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-[#092645]">$1</strong>'),
               }}
             />
           );
@@ -165,25 +166,20 @@ export default function Chatbot({ isOpen, onOpenChange }: ChatbotProps) {
 
   return (
     <>
-      {/* Floating Trigger FAB */}
-        <motion.button
-          hidden={isOpen}
+      {!isOpen && (
+        <button
           type="button"
-          initial={{ scale: 0, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
           onClick={() => onOpenChange(true)}
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white px-4 py-3.5 rounded-full shadow-[0_12px_32px_rgba(15,23,42,0.35)] border border-white/20 hover:shadow-indigo-500/25 transition-all group"
+          className="fixed right-4 bottom-4 z-50 flex min-h-[46px] cursor-pointer items-center gap-2.5 rounded-xl border border-[#153B60] bg-[#092645] px-4 py-2.5 text-white shadow-lg transition-colors hover:bg-[#153B60] sm:right-6 sm:bottom-6"
           aria-label={`Open ${BRAND_NAME} AI Assistant`}
         >
-          <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-brand-orange to-brand-orange-light flex items-center justify-center text-brand-deep shadow-sm shrink-0">
-            <Sparkles size={16} className="group-hover:rotate-12 transition-transform duration-300" />
-          </div>
-          <span className="hidden pr-1 text-sm font-semibold sm:block">AI assistant</span>
-        </motion.button>
+          <span className="grid size-7 place-items-center rounded-lg bg-[#F58220] text-[#092645]">
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <span className="hidden text-sm font-semibold sm:inline">AI Tax Assistant</span>
+        </button>
+      )}
 
-      {/* Interactive Chat Drawer Window */}
       <AnimatePresence>
         {isOpen && (
           <motion.div
@@ -192,71 +188,77 @@ export default function Chatbot({ isOpen, onOpenChange }: ChatbotProps) {
             onKeyDown={(event) => {
               if (event.key === 'Escape') onOpenChange(false);
             }}
-            initial={{ opacity: 0, y: 30, scale: 0.95 }}
+            initial={{ opacity: 0, y: 16, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            transition={{ duration: 0.25, ease: 'easeOut' }}
-            className="fixed inset-x-3 bottom-3 z-50 flex h-[600px] max-h-[85dvh] flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-2xl sm:right-5 sm:bottom-5 sm:left-auto sm:w-[420px]"
+            exit={{ opacity: 0, y: 12, scale: 0.98 }}
+            transition={{ duration: 0.2, ease: MOTION_EASE }}
+            className="fixed inset-x-3 bottom-3 z-50 flex h-[560px] max-h-[85dvh] flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-2xl sm:right-6 sm:bottom-6 sm:left-auto sm:w-[410px]"
           >
             {/* Header */}
-            <div className="shrink-0 bg-brand-deep p-4 text-white">
+            <div className="shrink-0 bg-[#092645] p-4 text-white">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-300 shadow-inner">
-                    <Bot size={20} />
+                  <div className="grid size-9 place-items-center rounded-lg bg-[#153B60] text-[#F58220]">
+                    <Bot className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div>
-                    <h2 id="public-chat-title" className="text-sm font-bold">{BRAND_NAME} AI assistant</h2>
-                    <p className="text-xs text-slate-300">General tax questions</p>
+                    <h2 id="public-chat-title" className="font-heading text-sm font-bold text-white">
+                      {BRAND_NAME} AI Assistant
+                    </h2>
+                    <p className="text-xs text-slate-300">General Indian tax guidance</p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1 text-slate-300">
+                <div className="flex items-center gap-1 text-slate-200">
                   <button
+                    type="button"
                     onClick={handleExpandStudio}
                     aria-label="Open full AI studio"
-                    className="p-1.5 rounded-lg hover:bg-white/10 hover:text-white transition-colors"
+                    className="grid size-8 cursor-pointer place-items-center rounded-lg transition-colors hover:bg-white/10 hover:text-white"
                   >
-                    <Maximize2 size={15} />
+                    <Maximize2 className="h-4 w-4" aria-hidden="true" />
                   </button>
                   <button
+                    type="button"
                     onClick={handleClearChat}
                     aria-label="Clear conversation"
-                    className="p-1.5 rounded-lg hover:bg-white/10 hover:text-white transition-colors"
+                    className="grid size-8 cursor-pointer place-items-center rounded-lg transition-colors hover:bg-white/10 hover:text-white"
                   >
-                    <Trash2 size={15} />
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
                   <button
                     ref={closeButton}
+                    type="button"
                     onClick={() => onOpenChange(false)}
                     aria-label="Close assistant"
-                    className="p-1.5 rounded-lg hover:bg-white/10 hover:text-white transition-colors ml-1"
+                    className="ml-1 grid size-8 cursor-pointer place-items-center rounded-lg transition-colors hover:bg-white/10 hover:text-white"
                   >
-                    <X size={17} />
+                    <X className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               </div>
-
             </div>
 
-            {/* Messages Area */}
-            <div ref={conversation} role="log" aria-label="Conversation" className="flex-1 space-y-4 overflow-y-auto bg-slate-50/70 p-4">
+            {/* Messages */}
+            <div
+              ref={conversation}
+              role="log"
+              aria-label="Conversation"
+              className="flex-1 space-y-4 overflow-y-auto bg-[#F5F7FA] p-4"
+            >
               {messages.map((msg, i) => (
-                <div
-                  key={i}
-                  className={`flex gap-2.5 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-                >
+                <div key={i} className={`flex gap-2.5 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                   {msg.role === 'assistant' && (
-                    <div className="w-7 h-7 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0 mt-0.5 border border-indigo-200/50">
-                      <Bot size={15} />
+                    <div className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg border border-[#E2E8F0] bg-white text-[#092645]">
+                      <Bot className="h-4 w-4" aria-hidden="true" />
                     </div>
                   )}
 
                   <div
-                    className={`max-w-[85%] p-3.5 rounded-2xl shadow-sm ${
+                    className={`max-w-[85%] rounded-xl px-3.5 py-3 shadow-2xs ${
                       msg.role === 'user'
-                        ? 'bg-indigo-600 text-white rounded-br-none'
-                        : 'bg-white border border-slate-200/80 text-slate-800 rounded-bl-none'
+                        ? 'bg-[#092645] text-white'
+                        : 'border border-[#E2E8F0] bg-white text-[#092645]'
                     }`}
                   >
                     {msg.role === 'user' ? (
@@ -269,28 +271,28 @@ export default function Chatbot({ isOpen, onOpenChange }: ChatbotProps) {
               ))}
 
               {isLoading && (
-                <div className="flex gap-2.5 items-start">
-                  <div className="w-7 h-7 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0 border border-indigo-200/50">
-                    <Bot size={15} />
+                <div className="flex items-start gap-2.5">
+                  <div className="grid size-7 shrink-0 place-items-center rounded-lg border border-[#E2E8F0] bg-white text-[#092645]">
+                    <Bot className="h-4 w-4" aria-hidden="true" />
                   </div>
-                  <div className="bg-white border border-slate-200/80 text-slate-600 p-3.5 rounded-2xl rounded-bl-none shadow-sm flex items-center gap-2">
-                    <Loader2 size={16} className="animate-spin text-indigo-600" />
-                    <span className="text-xs font-medium text-slate-500">{BRAND_NAME} AI analyzing tax laws...</span>
+                  <div className="flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-3 text-[#475569] shadow-2xs">
+                    <Loader2 className="h-4 w-4 animate-spin text-[#F58220]" aria-hidden="true" />
+                    <span className="text-xs font-medium">Reviewing tax rules...</span>
                   </div>
                 </div>
               )}
-
             </div>
 
-            {/* Quick Prompt Chips (when few messages) */}
+            {/* Quick Prompt Chips */}
             {messages.length <= 2 && (
-              <div className="flex flex-wrap gap-1.5 border-t border-slate-200/50 bg-slate-100/70 px-3.5 py-2">
-                {quickPrompts.map((q, idx) => (
+              <div className="flex flex-wrap gap-1.5 border-t border-[#E2E8F0] bg-white px-3.5 py-2.5">
+                {quickPrompts.map((q) => (
                   <button
-                    key={idx}
+                    key={q.label}
+                    type="button"
                     onClick={() => handleSendMessage(q.text)}
                     disabled={isLoading}
-                    className="inline-flex items-center text-xs font-medium bg-white text-slate-700 hover:text-indigo-600 hover:border-indigo-200 px-3 py-1.5 rounded-full border border-slate-200/80 shadow-2xs transition-all shrink-0 active:scale-95"
+                    className="cursor-pointer rounded-md border border-[#E2E8F0] bg-[#F5F7FA] px-2.5 py-1.5 text-xs font-semibold text-[#092645] transition-colors hover:border-[#F58220] hover:bg-[#FFF2E6] disabled:opacity-50"
                   >
                     {q.label}
                   </button>
@@ -298,42 +300,43 @@ export default function Chatbot({ isOpen, onOpenChange }: ChatbotProps) {
               </div>
             )}
 
-            {/* Input Form */}
+            {/* Input */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 handleSendMessage();
               }}
-              className="p-3 bg-white border-t border-slate-200/80 shrink-0"
+              className="shrink-0 border-t border-[#E2E8F0] bg-white p-3"
             >
-              <div className="flex items-center gap-2 bg-slate-100 border border-slate-200 rounded-2xl px-3.5 py-1.5 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:bg-white transition-all shadow-inner">
+              <div className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-[#F5F7FA] px-3 py-1 focus-within:border-[#092645] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#092645]/15">
                 <input
                   type="text"
                   aria-label="Your tax question"
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}
-                  placeholder="Ask a tax question"
+                  placeholder="Ask a tax question..."
                   disabled={isLoading}
-                  className="min-w-0 flex-1 bg-transparent py-1.5 text-sm font-medium text-slate-900 outline-none placeholder:text-slate-500"
+                  className="min-w-0 flex-1 bg-transparent py-1.5 text-sm text-[#092645] outline-none placeholder:text-[#64748B]"
                 />
                 <button
                   type="submit"
                   aria-label="Send question"
                   disabled={!inputValue.trim() || isLoading}
-                  className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center hover:bg-indigo-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+                  className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-md bg-[#F58220] text-[#092645] transition-colors hover:bg-[#DE7012] disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  <Send size={15} />
+                  <Send className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
 
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-slate-600">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-[#64748B]">
                 <span>Keep PAN, OTPs, and documents out of chat.</span>
                 <button
                   type="button"
                   onClick={handleExpandStudio}
-                  className="text-indigo-600 hover:text-indigo-700 font-semibold flex items-center gap-0.5"
+                  className="inline-flex cursor-pointer items-center gap-0.5 font-semibold text-[#092645] hover:underline"
                 >
-                  Full AI Studio <ChevronRight size={10} />
+                  <span>Full AI Studio</span>
+                  <ChevronRight className="h-3 w-3" aria-hidden="true" />
                 </button>
               </div>
             </form>

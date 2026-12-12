@@ -1,143 +1,178 @@
-"use client";
+'use client';
 
-import React, { useState, useEffect } from 'react';
-import { Lightbulb, CheckCircle, TrendingUp, AlertTriangle, ArrowRight } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
+import { ArrowRight, TrendingUp } from 'lucide-react';
+import { Alert, Badge, Card, PageHeader, ProgressBar } from '@/components/ui';
+import { formatINR, useStorageItem } from '@/lib/format';
 
 export default function OptimizerPage() {
-  const [data, setData] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('parsedTaxData');
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved);
-          return {
-            gross_salary: parsed.gross_salary || 0,
-            deductions_80c: parsed.deductions_80c || 0,
-            tds_deducted: parsed.tds_deducted || 0
-          };
-        } catch {}
-      }
-    }
-    return {
-      gross_salary: 0,
-      deductions_80c: 0,
-      tds_deducted: 0
-    };
-  });
+  const storedJson = useStorageItem('parsedTaxData');
+  const [apiData, setApiData] = useState<{
+    gross_salary: number;
+    deductions_80c: number;
+    home_loan_interest: number;
+    tds_deducted: number;
+  } | null>(null);
 
-  const d80c = data.deductions_80c;
+  const localData = (() => {
+    if (!storedJson) return { gross_salary: 0, deductions_80c: 0, home_loan_interest: 0, tds_deducted: 0 };
+    try {
+      const parsed = JSON.parse(storedJson);
+      return {
+        gross_salary: Number(parsed.gross_salary || 0),
+        deductions_80c: Number(parsed.deductions_80c || 0),
+        home_loan_interest: Number(parsed.home_loan_interest || 0),
+        tds_deducted: Number(parsed.tds_deducted || 0),
+      };
+    } catch {
+      return { gross_salary: 0, deductions_80c: 0, home_loan_interest: 0, tds_deducted: 0 };
+    }
+  })();
+
+  useEffect(() => {
+    const token = localStorage.getItem('access_token');
+    if (!token) return;
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+    fetch(`${apiUrl}/api/profile`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((profile) => {
+        if (!profile || Object.keys(profile).length === 0) return;
+        setApiData({
+          gross_salary: Number(profile.gross_salary || 0),
+          deductions_80c: Number(profile.deductions_80c || 0),
+          home_loan_interest: Number(profile.home_loan_interest || 0),
+          tds_deducted: Number(profile.tds_deducted || 0),
+        });
+      })
+      .catch(() => {});
+  }, []);
+
+  const data = apiData ?? localData;
+
+  const d80c = Math.min(150000, Math.max(0, data.deductions_80c));
   const gap80c = Math.max(0, 150000 - d80c);
-  // Rough savings is ~30% for someone earning > 15L, let's just use 30% for illustration.
-  const savings80c = gap80c * 0.30; 
+  const homeLoan = Math.min(200000, Math.max(0, data.home_loan_interest));
+  const pct80c = Math.round((d80c / 150000) * 100);
+  const pctHomeLoan = Math.round((homeLoan / 200000) * 100);
 
-  const suggestions = [
+  const deductionCards = [
     {
-      section: 'Section 80C',
-      title: 'Invest in ELSS or PPF',
-      desc: gap80c > 0 ? `You have utilized ₹${(d80c).toLocaleString('en-IN')} out of the ₹1.5L limit. You can invest ₹${gap80c.toLocaleString('en-IN')} more.` : `You have fully utilized your ₹1.5L limit! Great job.`,
-      savings: `₹${savings80c.toLocaleString('en-IN')}`,
-      status: gap80c > 0 ? 'warning' : 'success',
-      progress: Math.min(100, Math.round((d80c / 150000) * 100)),
+      section: 'Section 80C (Saved in Profile)',
+      title: 'ELSS, PPF, EPF & Life Insurance',
+      desc:
+        gap80c > 0
+          ? `You have recorded ${formatINR(d80c)} of the ₹1,50,000 Old Regime cap. Remaining headroom: ${formatINR(gap80c)}.`
+          : 'You have utilized 100% of the ₹1,50,000 Section 80C limit.',
+      recorded: `${formatINR(d80c)} / ₹1,50,000`,
+      progress: pct80c,
+      badge: gap80c === 0 ? ('success' as const) : ('orange' as const),
     },
     {
-      section: 'Section 80D',
-      title: 'Health Insurance Premium',
-      desc: 'You have not claimed health insurance premium. You can claim up to ₹25,000 for yourself and ₹50,000 for senior citizen parents.',
-      savings: '₹22,500',
-      status: 'danger',
-      progress: 0,
+      section: 'Section 24(b) (Saved in Profile)',
+      title: 'Self-Occupied Home Loan Interest',
+      desc: `Recorded ${formatINR(homeLoan)} out of the ₹2,00,000 annual Old Regime housing loan interest cap.`,
+      recorded: `${formatINR(homeLoan)} / ₹2,00,000`,
+      progress: pctHomeLoan,
+      badge: 'navy' as const,
     },
     {
-      section: 'Section 80CCD(1B)',
-      title: 'National Pension System (NPS)',
-      desc: 'You have not claimed the extra ₹50,000 deduction available exclusively for NPS Tier-1 accounts.',
-      savings: '₹15,000',
-      status: 'danger',
+      section: 'Section 80D (Reference Limit)',
+      title: 'Health Insurance Premiums',
+      desc: 'Old Regime allows up to ₹25,000 for self/family and up to ₹50,000 for senior citizen parents. Test exact impact in the Income Tax Calculator.',
+      recorded: 'Up to ₹75,000+ eligible',
       progress: 0,
+      badge: 'neutral' as const,
     },
     {
-      section: 'Section 80TTA',
-      title: 'Savings Bank Interest',
-      desc: 'You can claim up to ₹10,000 deduction on interest earned from your savings bank accounts.',
-      savings: '₹3,000',
-      status: 'danger',
+      section: 'Section 80CCD(1B) (Reference Limit)',
+      title: 'National Pension System (NPS Tier-1)',
+      desc: 'Old Regime provides an exclusive ₹50,000 deduction above Section 80C for NPS Tier-1 contributions.',
+      recorded: 'Up to ₹50,000 eligible',
       progress: 0,
-    }
+      badge: 'neutral' as const,
+    },
   ];
 
-  const totalPossibleSavings = savings80c + 22500 + 15000 + 3000;
-
   return (
-    <div className="max-w-5xl mx-auto space-y-8 pb-16">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-800">Tax Optimizer</h1>
-          <p className="text-slate-500">Discover deductions you&apos;re missing to maximize your tax refund.</p>
+    <div className="space-y-6 pb-16">
+      <PageHeader
+        breadcrumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Tax Optimizer' }]}
+        title="Tax Deduction Optimizer"
+        subtitle="Check Section 80C and 24(b) utilization in your saved draft alongside Old Regime allowances."
+        actions={
+          <Link href="/compare" className="btn-secondary">
+            <span>Compare Regimes</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        }
+      />
+
+      <div className="flex flex-col justify-between gap-6 rounded-xl bg-[#092645] p-6 text-white sm:flex-row sm:items-center sm:p-7">
+        <div className="flex items-start gap-4">
+          <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#F58220] text-[#092645]">
+            <TrendingUp className="h-6 w-6" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-[#FFA654]">Old Regime Deduction Summary</p>
+            <h2 className="mt-1 font-heading text-xl font-bold sm:text-2xl">
+              {gap80c > 0
+                ? `${formatINR(gap80c)} remaining under Section 80C cap`
+                : 'Section 80C limit fully utilized'}
+            </h2>
+            <p className="mt-1 text-sm text-slate-300">
+              Deductions apply under the Old Regime. Compare both regimes before selecting New vs Old.
+            </p>
+          </div>
         </div>
-        <Link href="/compare" className="btn-secondary flex items-center gap-2">
-          Compare Regimes <ArrowRight size={16} />
+        <Link href="/tax-calculator" className="btn-primary shrink-0">
+          Model 80D &amp; NPS in Calculator
         </Link>
       </div>
 
-      <div className="bg-gradient-to-br from-brand-deep to-brand-blue rounded-3xl p-8 text-white flex flex-col md:flex-row items-center gap-8 shadow-xl shadow-indigo-500/10">
-        <div className="w-24 h-24 bg-white/20 rounded-full flex items-center justify-center shrink-0 backdrop-blur-md border border-white/30">
-          <TrendingUp size={40} className="text-brand-orange-light" />
-        </div>
-        <div className="flex-1 text-center md:text-left">
-          <h2 className="text-2xl font-bold mb-2">You can save ₹{totalPossibleSavings.toLocaleString('en-IN')} more!</h2>
-          <p className="text-indigo-100 mb-0">Our AI analyzed your extracted Form 16 and found {gap80c > 0 ? '4' : '3'} unclaimed deductions that you are eligible for under the Old Tax Regime.</p>
-        </div>
-      </div>
+      <Alert variant="info" title="Actuals vs reference limits">
+        Section 80C and Home Loan Interest reflect values stored in your tax profile. Section 80D and 80CCD(1B) are shown for Old Regime planning and can be modeled directly in our Tax Calculator.
+      </Alert>
 
-      <div className="grid md:grid-cols-2 gap-6 mt-8">
-        {suggestions.map((item, idx) => (
-          <motion.div 
-            key={idx}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: idx * 0.1 }}
-            className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col h-full hover:border-indigo-300 transition-colors"
-          >
-            <div className="flex justify-between items-start mb-4">
-              <div>
-                <span className="text-xs font-bold px-2 py-1 bg-slate-100 text-slate-600 rounded-md mb-2 inline-block">
-                  {item.section}
-                </span>
-                <h3 className="font-semibold text-lg text-slate-800 leading-tight">{item.title}</h3>
-              </div>
-              <div className="text-right shrink-0">
-                <div className="text-xs font-semibold text-emerald-600 uppercase">Potential Savings</div>
-                <div className="text-xl font-bold text-emerald-500">{item.savings}</div>
-              </div>
-            </div>
-            
-            <p className="text-slate-500 text-sm mb-6 flex-1">{item.desc}</p>
-            
+      <div className="grid gap-5 md:grid-cols-2">
+        {deductionCards.map((item) => (
+          <Card key={item.section} className="flex flex-col justify-between p-6">
             <div>
-              <div className="flex justify-between text-xs font-medium text-slate-500 mb-2">
-                <span>Utilization</span>
-                <span>{item.progress}%</span>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <Badge variant={item.badge}>{item.section}</Badge>
+                <span className="font-mono text-xs font-bold text-[#092645] tabular-nums">{item.recorded}</span>
               </div>
-              <div className="w-full bg-slate-100 rounded-full h-2">
-                <div 
-                  className={`h-2 rounded-full ${item.progress > 50 ? 'bg-indigo-500' : 'bg-amber-500'}`} 
-                  style={{ width: `${item.progress}%` }}
-                ></div>
-              </div>
+              <h3 className="mt-3 font-heading text-lg font-bold text-[#092645]">{item.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#475569]">{item.desc}</p>
             </div>
-          </motion.div>
+
+            {item.progress > 0 || item.section.includes('Saved') ? (
+              <div className="mt-5 pt-4 border-t border-[#E2E8F0]">
+                <div className="mb-1.5 flex justify-between text-xs font-semibold text-[#475569]">
+                  <span>Cap Utilization</span>
+                  <span className="tabular-nums">{item.progress}%</span>
+                </div>
+                <ProgressBar value={item.progress} label={`${item.title} utilization`} tone="orange" />
+              </div>
+            ) : null}
+          </Card>
         ))}
       </div>
-        {/* Bottom Action Footer */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t border-slate-200">
-          <Link href="/review" className="text-xs text-slate-500 hover:text-slate-700 font-medium">&larr; Back to Tax Summary</Link>
-          <div className="flex items-center gap-3 w-full sm:w-auto">
-            <Link href="/chat" className="px-5 py-3 rounded-xl border border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-bold text-xs transition-colors flex items-center gap-1.5"><span>Ask AI How to Claim These</span></Link>
-            <Link href="/review" className="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs shadow-md shadow-indigo-600/20 transition-all flex items-center gap-2"><span>Apply &amp; Return to Review</span><ArrowRight className="w-4 h-4" /></Link>
-          </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#E2E8F0] pt-5">
+        <Link href="/review" className="text-sm font-semibold text-[#092645] hover:underline">
+          ← Back to Return Review
+        </Link>
+        <div className="flex flex-wrap gap-3">
+          <Link href="/chat" className="btn-secondary">
+            Ask AI About Deductions
+          </Link>
+          <Link href="/review" className="btn-primary">
+            <span>Update Figures in Review</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
         </div>
+      </div>
     </div>
   );
 }

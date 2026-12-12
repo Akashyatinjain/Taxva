@@ -1,35 +1,42 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { UploadCloud, CheckCircle2, ShieldCheck, ArrowRight, Loader2 } from 'lucide-react';
-import { PageHeader } from '@/components/ui/PageHeader';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { ArrowRight, CheckCircle2, FileText, Loader2, ShieldCheck } from 'lucide-react';
+import { Alert, Badge, Button, Card, FileDropzone, PageHeader, Stepper } from '@/components/ui';
 import { CURRENT_ASSESSMENT_YEAR } from '@/lib/assessmentYear';
+import { ITR_FILING_STEPS } from '@/lib/filing-steps';
 
 export default function UploadPage() {
-  const [isDragging, setIsDragging] = useState(false);
   const uploadStarted = useRef(false);
   const [files, setFiles] = useState<File[]>([]);
   const [status, setStatus] = useState<'idle' | 'processing' | 'success' | 'error'>('idle');
-  const [errorMessage, setErrorMessage] = useState<string>('');
-  
+  const [errorMessage, setErrorMessage] = useState('');
   const router = useRouter();
 
-  const handleDragOver = (e: React.DragEvent) => { e.preventDefault(); setIsDragging(true); };
-  const handleDragLeave = (e: React.DragEvent) => { e.preventDefault(); setIsDragging(false); };
+  const handleFilesChange = (selection: File[]) => {
+    setFiles(selection);
+    setStatus('idle');
+    setErrorMessage('');
+  };
 
-  // --- FILE UPLOAD LOGIC ---
   const importForm16 = async () => {
     if (uploadStarted.current) return;
+
     if (files.length === 0 || files.some((file) => !file.name.toLowerCase().endsWith('.pdf'))) {
       setStatus('error');
-      setErrorMessage('Choose Form 16 PDFs to continue.');
+      setErrorMessage('Select unlocked Form 16 PDF files (.pdf) to continue.');
       return;
     }
     if (files.length > 5) {
       setStatus('error');
-      setErrorMessage('Choose up to five PDFs.');
+      setErrorMessage('You can import up to 5 Form 16 PDFs at once.');
+      return;
+    }
+    if (files.some((file) => file.size > 8 * 1024 * 1024)) {
+      setStatus('error');
+      setErrorMessage('Each PDF must be 8 MB or smaller.');
       return;
     }
 
@@ -37,6 +44,7 @@ export default function UploadPage() {
     setStatus('processing');
     setErrorMessage('');
     router.prefetch('/review');
+
     try {
       const token = localStorage.getItem('access_token') || localStorage.getItem('token');
       const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
@@ -46,130 +54,135 @@ export default function UploadPage() {
 
       const response = await fetch(`${API_URL}/api/upload/form16${isBatch ? '/batch' : ''}`, {
         method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${token}` },
         body: formData,
       });
 
       if (!response.ok) {
         const errJson = await response.json().catch(() => null);
-        throw new Error(errJson?.detail || 'Upload failed. Please check your PDF and try again.');
+        throw new Error(errJson?.detail || 'Upload failed. Verify your Form 16 PDF and try again.');
       }
 
       const data = await response.json();
-      
       localStorage.setItem('parsedTaxData', JSON.stringify(data.parsed_data));
+      if (data.parsed_data?.pan) {
+        localStorage.setItem('verified_pan', data.parsed_data.pan);
+      }
       setStatus('success');
       router.push('/review');
     } catch (error: unknown) {
       uploadStarted.current = false;
       setStatus('error');
-      const msg = error instanceof Error ? error.message : 'Upload failed. Please check your PDF and try again.';
-      setErrorMessage(msg);
-    }
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault(); setIsDragging(false);
-    if (!uploadStarted.current && e.dataTransfer.files.length) {
-      setFiles(Array.from(e.dataTransfer.files));
-      setStatus('idle');
-    }
-  };
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selection = Array.from(e.target.files ?? []);
-    e.target.value = '';
-    if (selection.length) {
-      setFiles(selection);
-      setStatus('idle');
+      setErrorMessage(error instanceof Error ? error.message : 'Upload failed. Check your PDF and retry.');
     }
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8 pb-16">
+    <div className="space-y-6 pb-16">
+      <Stepper steps={ITR_FILING_STEPS} activeStepIndex={1} />
+
       <PageHeader
-        title="Import Tax Data"
-        subtitle="Upload your Form 16 or check whether government prefill is available."
+        breadcrumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Upload Form 16' }]}
+        title="Import your tax documents"
+        subtitle={`Upload Form 16 PDFs for AY ${CURRENT_ASSESSMENT_YEAR} or start with PAN verification and government prefill.`}
       />
 
-      <div className="grid md:grid-cols-2 gap-8">
-        
-        {/* Government Auto-Fetch Box (routes directly to dedicated single-point OTP verification) */}
-        <div className="bg-gradient-to-b from-indigo-50 to-white rounded-3xl border-2 border-indigo-100 p-8 flex flex-col justify-between shadow-sm">
-           <div>
-             <div className="w-12 h-12 bg-indigo-100 rounded-xl flex items-center justify-center mb-6">
-               <ShieldCheck className="w-6 h-6 text-indigo-600" />
-             </div>
-             <h3 className="text-xl font-bold text-slate-800 mb-2">Government Prefill</h3>
-             <p className="text-slate-600 mb-6 text-sm leading-relaxed">
-               If prefill is available, complete the PAN and OTP checks to import supported tax data.
-             </p>
-           </div>
-
-           <div>
-             <Link
-               href="/verify-pan"
-               className="w-full py-3.5 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-colors shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2"
-             >
-               Start PAN &amp; Aadhaar Flow <ArrowRight className="w-4 h-4" />
-             </Link>
-             <p className="text-xs text-slate-400 text-center mt-3">
-               Uses single-session OTP authentication
-             </p>
-           </div>
-        </div>
-
-        {/* Manual Upload Box */}
-        <div className={`bg-white rounded-3xl border-2 p-8 transition-all flex flex-col justify-center text-center ${isDragging ? 'border-primary bg-primary/5 scale-[1.02]' : 'border-dashed border-slate-300'}`}
-             onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop}>
-          
-          {status === 'idle' || status === 'error' ? (
-            <>
-              <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-6">
-                <UploadCloud className="h-8 w-8 text-slate-400" />
+      <div className="grid gap-6 lg:grid-cols-12">
+        {/* Manual Form 16 Upload (Primary Action) */}
+        <Card className="p-6 lg:col-span-7">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-4">
+            <div className="flex items-center gap-3">
+              <span className="grid size-10 place-items-center rounded-lg bg-[#FFF2E6] text-[#9A4A07]">
+                <FileText className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="font-heading text-lg font-bold text-[#092645]">Form 16 PDF Upload</h2>
+                <p className="text-xs text-[#64748B]">Single PDF or batch of up to 5 employers together</p>
               </div>
-              <h3 className="text-xl font-bold text-slate-800 mb-2">Manual Upload</h3>
-              <p className="text-slate-500 text-sm mb-5">Choose one Form 16 per employer for AY {CURRENT_ASSESSMENT_YEAR}. Select all the files together to replace the salary and TDS figures in your draft.</p>
-              
-              <label className="cursor-pointer bg-slate-900 text-white font-bold py-3.5 px-8 rounded-xl hover:bg-slate-800 transition-colors focus-within:ring-2 focus-within:ring-indigo-600 focus-within:ring-offset-2">
-                {files.length ? 'Change selected files' : 'Choose Form 16 PDFs'}
-                <input type="file" multiple className="sr-only" accept=".pdf,application/pdf" onChange={handleFileChange} />
-              </label>
-              {files.length > 0 && (
-                <>
-                  <ul className="my-4 space-y-1 break-all text-left text-sm text-slate-700" aria-label="Selected Form 16 PDFs">
-                    {files.map((file, index) => <li key={index}>{file.name}</li>)}
-                  </ul>
-                  <button type="button" onClick={importForm16} className="btn-primary">Import {files.length === 1 ? 'Form 16' : `${files.length} Form 16s`}</button>
-                </>
-              )}
-              {status === 'error' && (
-                <div role="alert" className="mt-4 p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-sm max-w-md mx-auto text-left">
-                  <p className="font-semibold text-rose-800">Extraction Unsuccessful</p>
-                  <p className="mt-1">{errorMessage || 'Upload failed. Please check your PDF and try again.'}</p>
-                </div>
-              )}
-              <Link href="/review" className="mt-4 text-sm font-semibold text-indigo-700 hover:underline">Enter or review details manually</Link>
-            </>
+            </div>
+            <Badge variant="navy">AY {CURRENT_ASSESSMENT_YEAR}</Badge>
+          </div>
+
+          {status === 'processing' ? (
+            <div role="status" className="flex flex-col items-center justify-center rounded-xl border border-[#E2E8F0] bg-[#F5F7FA] px-6 py-12 text-center">
+              <Loader2 className="h-8 w-8 animate-spin text-[#F58220]" aria-hidden="true" />
+              <p className="mt-4 font-heading text-base font-bold text-[#092645]">
+                Parsing {files.length === 1 ? 'Form 16 PDF' : `${files.length} Form 16 PDFs`}…
+              </p>
+              <p className="mt-1 text-xs text-[#475569]">
+                Extracting gross salary, employer details, Section 80C, and TDS credited.
+              </p>
+            </div>
+          ) : status === 'success' ? (
+            <div className="flex flex-col items-center justify-center rounded-xl border border-[#BBF7D0] bg-[#ECFDF5] px-6 py-12 text-center">
+              <CheckCircle2 className="h-10 w-10 text-[#15803D]" aria-hidden="true" />
+              <h3 className="mt-3 font-heading text-lg font-bold text-[#092645]">Form 16 extraction complete</h3>
+              <p className="mt-1 text-sm text-[#15803D]">Confirmed by server. Redirecting to Return Review…</p>
+              <Link href="/review" className="btn-primary mt-5">
+                <span>Open Return Review</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
           ) : (
-            <div className="py-8 flex flex-col items-center justify-center space-y-6">
-              {status === 'success' ? (
-                <div className="flex flex-col items-center">
-                  <div className="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mb-4">
-                    <CheckCircle2 className="h-10 w-10 text-emerald-600" />
-                  </div>
-                  <h3 className="text-xl font-bold text-emerald-900">Extraction Complete</h3>
-                  <Link href="/review" className="mt-2 font-semibold text-indigo-700 hover:underline">Open return review</Link>
+            <div className="space-y-5">
+              <FileDropzone
+                files={files}
+                onFilesChange={handleFilesChange}
+                error={status === 'error' ? errorMessage : undefined}
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] pt-4">
+                <Link href="/review" className="text-xs font-semibold text-[#092645] underline-offset-4 hover:underline">
+                  Enter or edit figures manually instead
+                </Link>
+                <div className="flex flex-wrap gap-2">
+                  {status === 'error' && files.length > 0 && (
+                    <Button variant="secondary" onClick={importForm16}>
+                      Retry Extraction
+                    </Button>
+                  )}
+                  <Button
+                    variant="primary"
+                    disabled={files.length === 0}
+                    onClick={importForm16}
+                  >
+                    <span>{files.length <= 1 ? 'Import Form 16' : `Import ${files.length} Form 16s`}</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Button>
                 </div>
-              ) : (
-                <div role="status" className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-                  <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-                  Reading {files.length === 1 ? 'your Form 16' : 'your Form 16 PDFs'}…
-                </div>
-              )}
+              </div>
             </div>
           )}
-        </div>
+        </Card>
 
+        {/* Government Prefill Option */}
+        <div className="flex flex-col gap-5 lg:col-span-5">
+          <div className="flex flex-1 flex-col justify-between rounded-xl bg-[#092645] p-6 text-white">
+            <div>
+              <span className="grid size-10 place-items-center rounded-lg bg-[#F58220] text-[#092645]">
+                <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <h2 className="mt-4 font-heading text-xl font-bold">Government Prefill Flow</h2>
+              <p className="mt-2 text-sm leading-relaxed text-slate-300">
+                Verify your PAN and authorize an ITD Aadhaar OTP session to import supported Form 26AS and AIS salary/TDS details directly.
+              </p>
+            </div>
+
+            <div className="mt-6 space-y-3 border-t border-white/15 pt-5">
+              <Link href="/verify-pan" className="btn-primary w-full">
+                <span>Start PAN &amp; OTP Verification</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <p className="text-center text-[11px] text-slate-300">
+                Uses single-session OTP authentication where ERI endpoints are configured.
+              </p>
+            </div>
+          </div>
+
+          <Alert variant="info" title="Multi-employer tip">
+            If you changed jobs during the financial year, select all Form 16 PDFs together so TAXVA aggregates salary and TDS across employers without duplicating annual deductions.
+          </Alert>
+        </div>
       </div>
     </div>
   );
