@@ -456,6 +456,10 @@ def test_19_to_24_ais_optimizer_refund_ai_tools_and_pdf_export(client, db_sessio
     # Return draft remains untouched unless user confirms
     assert client.get("/api/profile", headers=headers).json()["deductions_80c"] == 80000.0
 
+    # Compute tax before requesting computation PDF report
+    comp_res = client.post("/api/tax/compute", headers=headers, json={"assessment_year": "2026-27"})
+    assert comp_res.status_code == 200
+
     # Export PDF Computation Report
     pdf_res = client.get("/api/profile/export-pdf?assessment_year=2026-27&report_type=computation", headers=headers)
     assert pdf_res.status_code == 200
@@ -527,5 +531,5 @@ def test_25_to_28_cross_user_isolation_and_full_e2e_workflow(client, db_session,
     )
     assert ack_res.status_code == 200
     wf_done = client.get("/api/itr/workflow?assessment_year=2026-27", headers=headers_b).json()
-    assert wf_done["ack_number"] == "998811223344556"
-    assert wf_done["user_reported_ack"] is True
+    assert wf_done["ack_number"] is None
+    assert wf_done["user_reported_ack"] == "998811223344556"

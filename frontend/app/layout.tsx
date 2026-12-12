@@ -1,25 +1,28 @@
 import './globals.css';
 import type { Metadata } from 'next';
-import { Inter, Manrope, Noto_Sans_Devanagari } from 'next/font/google';
+import localFont from 'next/font/local';
 import { BRAND_NAME } from '@/lib/brand';
 
-const inter = Inter({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+const inter = localFont({
+  src: './fonts/inter-variable.woff2',
+  weight: '400 700',
+  style: 'normal',
   variable: '--font-inter',
   display: 'swap',
 });
 
-const manrope = Manrope({
-  subsets: ['latin'],
-  weight: ['600', '700', '800'],
+const manrope = localFont({
+  src: './fonts/manrope-variable.ttf',
+  weight: '600 800',
+  style: 'normal',
   variable: '--font-manrope',
   display: 'swap',
 });
 
-const notoDevanagari = Noto_Sans_Devanagari({
-  subsets: ['devanagari'],
-  weight: ['500', '600', '700'],
+const notoDevanagari = localFont({
+  src: './fonts/noto-sans-devanagari.woff2',
+  weight: '500 700',
+  style: 'normal',
   variable: '--font-noto-devanagari',
   display: 'swap',
 });
