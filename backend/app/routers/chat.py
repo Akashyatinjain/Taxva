@@ -167,8 +167,8 @@ def _build_redacted_tax_context(
         if comp:
             safe_ctx["latest_computation"] = {
                 "recommended_regime": comp.recommended_regime,
-                "old_regime_tax": comp.old_regime_tax,
-                "new_regime_tax": comp.new_regime_tax,
+                "old_regime_tax": comp.old_total_tax,
+                "new_regime_tax": comp.new_total_tax,
                 "tax_savings": comp.tax_savings,
                 "is_stale": bool(comp.is_stale),
             }

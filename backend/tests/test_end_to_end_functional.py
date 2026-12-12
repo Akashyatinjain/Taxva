@@ -456,9 +456,16 @@ def test_19_to_24_ais_optimizer_refund_ai_tools_and_pdf_export(client, db_sessio
     # Return draft remains untouched unless user confirms
     assert client.get("/api/profile", headers=headers).json()["deductions_80c"] == 80000.0
 
-    # Compute tax before requesting computation PDF report
+    # Compute tax before requesting computation PDF report and chat with stored computation
     comp_res = client.post("/api/tax/compute", headers=headers, json={"assessment_year": "2026-27"})
     assert comp_res.status_code == 200
+
+    chat_after_comp = client.post(
+        "/api/chat",
+        headers=headers,
+        json={"assessment_year": "2026-27", "messages": [{"role": "user", "content": "Compare old vs new regime"}]},
+    )
+    assert chat_after_comp.status_code == 200
 
     # Export PDF Computation Report
     pdf_res = client.get("/api/profile/export-pdf?assessment_year=2026-27&report_type=computation", headers=headers)
