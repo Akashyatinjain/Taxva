@@ -124,6 +124,25 @@ def test_api_cors_preflight_headers(client):
     assert res.status_code == 200
     assert res.headers.get("access-control-allow-origin") == "http://localhost:3000"
 
+    vercel_res = client.options(
+        "/api/auth/google",
+        headers={
+            "Origin": "https://frontend-g3w7v3v72-akashyatinjains-projects.vercel.app",
+            "Access-Control-Request-Method": "POST"
+        }
+    )
+    assert vercel_res.status_code == 200
+    assert vercel_res.headers.get("access-control-allow-origin") == "https://frontend-g3w7v3v72-akashyatinjains-projects.vercel.app"
+
+    blocked_res = client.options(
+        "/api/auth/login",
+        headers={
+            "Origin": "https://untrusted-origin.example",
+            "Access-Control-Request-Method": "POST"
+        }
+    )
+    assert blocked_res.headers.get("access-control-allow-origin") is None
+
 
 # ==============================================================================
 # 2. Authentication API Tests (/api/auth)

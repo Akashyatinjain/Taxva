@@ -100,19 +100,27 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 
 app.add_middleware(SecurityHeadersMiddleware)
 
-# --- CORS (tightened — only allow known domains, no wildcard regex) ---
+# --- CORS (tightened — allow known localhost/project domains + tightly scoped project Vercel previews) ---
 origins = {
     "http://localhost:3000",
+    "http://127.0.0.1:3000",
     "https://taxation-x.vercel.app",
     "https://nextaxx3.vercel.app",
 }
-frontend_url = urlsplit(settings.FRONTEND_URL)
-if frontend_url.scheme in {"http", "https"} and frontend_url.netloc and frontend_url.username is None:
-    origins.add(f"{frontend_url.scheme}://{frontend_url.netloc}")
+for raw_origin in settings.FRONTEND_URL.split(","):
+    parsed_origin = urlsplit(raw_origin.strip())
+    if parsed_origin.scheme in {"http", "https"} and parsed_origin.netloc and parsed_origin.username is None:
+        origins.add(f"{parsed_origin.scheme}://{parsed_origin.netloc}")
+
+PROJECT_VERCEL_ORIGIN_REGEX = (
+    r"^https://(?:frontend(?:-[a-z0-9-]+)?-akashyatinjains-projects"
+    r"|taxva(?:-[a-z0-9-]+)?|taxation-x(?:-[a-z0-9-]+)?)\.vercel\.app$"
+)
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=sorted(origins),
+    allow_origin_regex=PROJECT_VERCEL_ORIGIN_REGEX,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-Idempotency-Key", "Accept"],

@@ -92,7 +92,8 @@ export function extractApiError(payload: unknown, status: number, fallback: stri
 
 /**
  * Sends an auth request to the configured API base URL, falling back to same-origin Prisma
- * Next.js route handlers only if the configured external backend is unreachable (network error).
+ * Next.js route handlers only when the external backend is unreachable or returns 503 (e.g.
+ * Google OAuth config not yet set on the backend host while configured on Next.js).
  */
 export async function fetchAuthEndpoint(path: string, init: RequestInit): Promise<Response> {
   const apiBase = getApiBaseUrl();
@@ -100,7 +101,14 @@ export async function fetchAuthEndpoint(path: string, init: RequestInit): Promis
     return fetch(path, init);
   }
   try {
-    return await fetch(`${apiBase}${path}`, init);
+    const res = await fetch(`${apiBase}${path}`, init);
+    if (res.status === 503) {
+      const sameOrigin = await fetch(path, init).catch(() => null);
+      if (sameOrigin && sameOrigin.status !== 503) {
+        return sameOrigin;
+      }
+    }
+    return res;
   } catch (networkErr) {
     // Only fall back to same-origin Prisma auth endpoint when the separate backend server isn't reachable.
     try {
