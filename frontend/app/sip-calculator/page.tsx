@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { PublicFooter } from '@/components/PublicFooter';
 import { PublicHeader } from '@/components/PublicHeader';
-import { Badge, Card, FormField, Input } from '@/components/ui';
+import { Badge, Button, Card, FormField, Input } from '@/components/ui';
 import { formatINR } from '@/lib/format';
 
 export default function SIPCalculator() {
@@ -11,9 +11,9 @@ export default function SIPCalculator() {
   const [rate, setRate] = useState<number | ''>('');
   const [years, setYears] = useState<number | ''>('');
 
-  const currentInvestment = Number(investment) || 0;
-  const currentRate = Number(rate) || 0;
-  const currentYears = Number(years) || 0;
+  const currentInvestment = Math.max(0, Number(investment) || 0);
+  const currentRate = Math.max(0, Math.min(50, Number(rate) || 0));
+  const currentYears = Math.max(0, Math.min(60, Number(years) || 0));
 
   const months = currentYears * 12;
   const monthlyRate = currentRate / 100 / 12;
@@ -25,6 +25,12 @@ export default function SIPCalculator() {
       : currentInvestment * ((Math.pow(1 + monthlyRate, months) - 1) / monthlyRate) * (1 + monthlyRate);
   const investedAmount = currentInvestment * months;
   const estReturns = Math.max(0, futureValue - investedAmount);
+
+  const handleReset = () => {
+    setInvestment('');
+    setRate('');
+    setYears('');
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-white text-[#092645]">
@@ -80,6 +86,10 @@ export default function SIPCalculator() {
                 onChange={(e) => setYears(e.target.value === '' ? '' : Number(e.target.value))}
               />
             </FormField>
+
+            <Button type="button" variant="secondary" onClick={handleReset} className="w-full">
+              Reset Calculator
+            </Button>
           </Card>
 
           <div className="rounded-xl bg-[#092645] p-6 text-white shadow-sm sm:p-7">

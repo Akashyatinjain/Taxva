@@ -4,11 +4,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 from sqlalchemy import text
 from starlette.middleware.base import BaseHTTPMiddleware
 import os
 import logging
 from urllib.parse import urlsplit
+
+from .core.security import mask_sensitive_text
 
 # Configure logging
 logging.basicConfig(
@@ -17,28 +20,46 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+def _scrub_sentry_event(event, _hint):
+    req = event.get("request")
+    if isinstance(req, dict):
+        headers = req.get("headers")
+        if isinstance(headers, dict):
+            for sensitive in ("authorization", "cookie", "x-api-key", "x-api-secret"):
+                headers.pop(sensitive, None)
+                headers.pop(sensitive.title(), None)
+        if isinstance(req.get("data"), str):
+            req["data"] = mask_sensitive_text(req["data"])
+    if isinstance(event.get("message"), str):
+        event["message"] = mask_sensitive_text(event["message"])
+    return event
+
+
 # Initialize Sentry for error tracking (if configured)
 if os.getenv("SENTRY_DSN"):
     try:
         import sentry_sdk
         sentry_sdk.init(
             dsn=os.getenv("SENTRY_DSN"),
-            traces_sample_rate=1.0,
-            profiles_sample_rate=1.0,
+            send_default_pii=False,
+            before_send=_scrub_sentry_event,
+            traces_sample_rate=0.2,
         )
     except ImportError:
         logger.warning("sentry-sdk is not installed, skipping Sentry initialization.")
 
 from .config import settings
 from .database import engine
+from .db_migrations import ensure_additive_columns
 from . import models
-from .routers import auth, upload, chat, profile, itr, payment
+from .routers import auth, upload, chat, profile, itr, payment, ais
 from .main_limiter import limiter
 from .services.eri_service import check_and_log_unverified_endpoints
 
-# Create DB tables
+# Create DB tables and apply non-destructive additive column migrations
 try:
     models.Base.metadata.create_all(bind=engine)
+    ensure_additive_columns(engine)
 except Exception as e:
     logger.warning(f"Could not initialize DB tables on startup: {e}")
 
@@ -61,6 +82,7 @@ app = FastAPI(
 # --- Rate Limiting ---
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_middleware(SlowAPIMiddleware)
 
 # --- Security Headers Middleware ---
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
@@ -71,6 +93,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["X-XSS-Protection"] = "1; mode=block"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        response.headers["X-Permitted-Cross-Domain-Policies"] = "none"
+        if settings.FRONTEND_URL.startswith("https://"):
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         return response
 
 app.add_middleware(SecurityHeadersMiddleware)
@@ -89,8 +114,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=sorted(origins),
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Idempotency-Key", "Accept"],
 )
 
 @app.get("/")
@@ -118,6 +143,7 @@ app.include_router(chat.router, prefix="/api/chat", tags=["chat"])
 app.include_router(profile.router, prefix="/api/profile", tags=["profile"])
 app.include_router(itr.router)
 app.include_router(payment.router)
+app.include_router(ais.router)
 
 from .routers import tax
 from .tax_engine import router as tax_engine_router

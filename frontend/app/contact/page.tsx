@@ -23,8 +23,8 @@ const contacts = [
     icon: Building2,
     title: 'Business & Compliance Enquiries',
     description: 'Discuss specialist ITR-2/3/4 returns, GST compliance workflows, TDS/TCS, or enterprise enquiries.',
-    email: 'enterprise@nextax.in',
-    href: 'mailto:enterprise@nextax.in',
+    email: 'enterprise@taxva.in',
+    href: 'mailto:enterprise@taxva.in',
   },
 ];
 

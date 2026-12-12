@@ -5,7 +5,9 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Activity,
+  AlertCircle,
   Bell,
+  Check,
   ChevronDown,
   ChevronRight,
   CreditCard,
@@ -27,11 +29,11 @@ import {
   X,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
-import { clearAuthSession, fetchAuthEndpoint } from '@/lib/auth-client';
+import { clearAuthSession, clearDraftStorage, fetchAuthEndpoint, getApiBaseUrl, getAuthToken } from '@/lib/auth-client';
 import { DashboardNameContext } from '@/lib/dashboard-profile';
-import { CURRENT_ASSESSMENT_YEAR } from '@/lib/assessmentYear';
-import { fetchFilingStatus, type FilingStatus } from '@/lib/filing-status';
-import { useStorageItem } from '@/lib/format';
+import { SUPPORTED_ASSESSMENT_YEARS, useSelectedAssessmentYear } from '@/lib/assessmentYear';
+import { useStorageItem, writeClientStorage } from '@/lib/format';
+import { notifyWorkflowUpdated, useWorkflowState } from '@/lib/workflow';
 import { cn } from '@/lib/utils';
 
 const navGroups = [
@@ -81,17 +83,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const storedName = useStorageItem('verified_name', 'Taxpayer') || 'Taxpayer';
+  const [selectedAy, setSelectedAy] = useSelectedAssessmentYear();
+  const storedAcctName = useStorageItem('account_name');
+  const storedTaxpayerName = useStorageItem('verified_name', 'Taxpayer');
+  const storedAccountName = storedAcctName || storedTaxpayerName || 'Taxpayer';
   const storedEmail = useStorageItem('user_email');
   const storedPan = useStorageItem('verified_pan');
   const [apiName, setApiName] = useState<string | null>(null);
   const [apiEmail, setApiEmail] = useState<string | null>(null);
   const [apiPan, setApiPan] = useState<string | null>(null);
-  const [filingStatus, setFilingStatus] = useState<FilingStatus | null>(null);
 
-  const userName = apiName ?? storedName;
+  const { workflow, refresh: refreshWorkflow } = useWorkflowState(selectedAy);
+
+  const accountName = apiName ?? storedAccountName;
+  const userName = storedTaxpayerName || accountName;
   const userEmail = apiEmail ?? storedEmail;
-  const userPan = apiPan ?? storedPan;
+  const userPan = workflow?.pan || apiPan || storedPan;
 
   const [filingMenuOpen, setFilingMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -101,10 +108,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const pageSegment = pathname.split('/').filter(Boolean).pop() || 'dashboard';
   const currentTitle = routeTitles[pageSegment] || 'Workspace';
-  const userInitials = userName === 'Taxpayer' ? 'TP' : userName.slice(0, 2).toUpperCase();
+  const userInitials = accountName === 'Taxpayer' ? 'TP' : accountName.slice(0, 2).toUpperCase();
 
   useEffect(() => {
-    const token = localStorage.getItem('access_token');
+    const token = getAuthToken();
     const redirectToLogin = (expired = false) => {
       const qs = new URLSearchParams({ redirect: pathname });
       if (expired) qs.set('expired', 'true');
@@ -116,7 +123,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
 
     const controller = new AbortController();
-    const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
     fetchAuthEndpoint('/api/auth/me', {
       headers: { Authorization: `Bearer ${token}` },
@@ -125,22 +131,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       .then(async (res) => {
         if (res.ok) {
           const data = await res.json();
-          if (controller.signal.aborted || localStorage.getItem('access_token') !== token) return;
+          if (controller.signal.aborted || getAuthToken() !== token) return;
           const resolvedName = data.full_name || data.email?.split('@')[0] || 'Taxpayer';
           setApiName(resolvedName);
-          if (data.full_name) localStorage.setItem('verified_name', data.full_name);
+          if (data.full_name) writeClientStorage('account_name', data.full_name);
           if (data.email) {
             setApiEmail(data.email);
-            localStorage.setItem('user_email', data.email);
+            writeClientStorage('user_email', data.email);
           }
-        } else if ((res.status === 401 || res.status === 403) && !controller.signal.aborted && localStorage.getItem('access_token') === token) {
+        } else if ((res.status === 401 || res.status === 403) && !controller.signal.aborted && getAuthToken() === token) {
           clearAuthSession();
           redirectToLogin(true);
         }
       })
       .catch(() => {});
 
-    fetch(`${API_URL}/api/profile`, {
+    fetch(`${getApiBaseUrl()}/api/profile`, {
       headers: { Authorization: `Bearer ${token}` },
       signal: controller.signal,
     })
@@ -148,19 +154,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       .then((data) => {
         if (!controller.signal.aborted && data?.pan) {
           setApiPan(data.pan);
-          localStorage.setItem('verified_pan', data.pan);
+          writeClientStorage('verified_pan', data.pan);
         }
       })
       .catch(() => {});
 
-    fetchFilingStatus(controller.signal)
-      .then((status) => {
-        if (!controller.signal.aborted) setFilingStatus(status);
-      })
-      .catch(() => {});
-
     return () => controller.abort();
-  }, [pathname, router]);
+  }, [pathname, router, selectedAy]);
 
   useEffect(() => {
     const closeAll = () => {
@@ -187,25 +187,71 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     };
   }, []);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    const token = getAuthToken();
+    if (token) {
+      await fetchAuthEndpoint('/api/auth/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {});
+    }
     clearAuthSession();
     router.push('/login');
+  };
+
+  const handleResetDraft = async () => {
+    const token = getAuthToken();
+    if (token) {
+      await fetch(`${getApiBaseUrl()}/api/profile/reset-draft`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {});
+    }
+    clearDraftStorage();
+    setApiPan(null);
+    notifyWorkflowUpdated();
+    refreshWorkflow();
+    setFilingMenuOpen(false);
   };
 
   const notifications = [
     {
       id: 'ay',
-      title: `Assessment Year ${CURRENT_ASSESSMENT_YEAR}`,
+      title: `Assessment Year ${selectedAy}`,
       detail:
-        filingStatus?.status === 'verified'
+        workflow?.filing_status === 'verified'
           ? 'Your return status is e-verified.'
-          : filingStatus?.status === 'everify_pending'
+          : workflow?.filing_status === 'everify_pending'
           ? 'Return submitted. Complete Aadhaar OTP e-verification within 30 days.'
+          : workflow?.computation_stale
+          ? 'Income or deduction figures changed. Revisit Compare Regimes to refresh tax numbers.'
           : userPan
-          ? `PAN ${userPan} saved in your current draft.`
+          ? `PAN ${userPan} linked (${workflow?.pan_verification_status?.replace(/_/g, ' ') || 'saved'}).`
           : 'Verify PAN or upload Form 16 PDFs to populate your draft.',
-      href: filingStatus?.status === 'everify_pending' ? '/export' : '/upload',
+      href:
+        workflow?.filing_status === 'everify_pending'
+          ? '/export'
+          : workflow?.computation_stale
+          ? '/compare'
+          : userPan
+          ? '/review'
+          : '/verify-pan',
     },
+    ...(workflow?.blockers?.slice(0, 2).map((b, idx) => ({
+      id: `blocker-${idx}`,
+      title: 'Action required before filing',
+      detail: b,
+      href:
+        !workflow.pan_verified && !workflow.pan
+          ? '/verify-pan'
+          : !workflow.review_confirmed
+          ? '/review'
+          : !workflow.selected_regime
+          ? '/compare'
+          : !workflow.payment_verified
+          ? '/select-plan'
+          : '/export',
+    })) || []),
   ];
 
   const renderSidebarNav = (isMobile: boolean) => (
@@ -276,16 +322,36 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                         className={cn('h-4 w-4 shrink-0', isActive ? 'text-[#9A4A07]' : 'text-[#64748B]')}
                         aria-hidden="true"
                       />
-                      {(!collapsed || isMobile) && (
-                        <>
-                          <span className="flex-1 truncate">{item.name}</span>
-                          {'badge' in item && item.badge && (
-                            <span className="rounded bg-[#092645] px-1.5 py-0.5 text-[10px] font-bold text-white">
-                              {item.badge}
-                            </span>
-                          )}
-                        </>
-                      )}
+                      {(!collapsed || isMobile) && (() => {
+                        const wfStep = workflow?.steps?.find((s) => s.href === item.href);
+                        return (
+                          <>
+                            <span className="flex-1 truncate">{item.name}</span>
+                            {wfStep?.needs_attention ? (
+                              <span
+                                title={wfStep.summary || 'Requires review'}
+                                className="grid size-5 place-items-center rounded-full bg-[#FFF2E6] text-[#F58220]"
+                              >
+                                <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                              </span>
+                            ) : wfStep?.completed ? (
+                              <span
+                                title={wfStep.summary || 'Completed'}
+                                className="grid size-5 place-items-center rounded-full bg-[#DCFCE7] text-[#15803D]"
+                              >
+                                <Check className="h-3 w-3" aria-hidden="true" />
+                              </span>
+                            ) : (
+                              'badge' in item &&
+                              item.badge && (
+                                <span className="rounded bg-[#092645] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                  {item.badge}
+                                </span>
+                              )
+                            )}
+                          </>
+                        );
+                      })()}
                     </Link>
                   </li>
                 );
@@ -310,7 +376,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-bold text-[#092645]">{userName}</p>
-                <p className="truncate text-[11px] text-[#64748B]">AY {CURRENT_ASSESSMENT_YEAR}</p>
+                <p className="truncate text-[11px] text-[#64748B]">AY {selectedAy}</p>
               </div>
               <button
                 type="button"
@@ -417,18 +483,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     </div>
                     <p className="mt-1 font-mono text-xs text-[#475569]">PAN: {userPan || 'Not linked'}</p>
                     <p className="mt-1 text-[11px] font-semibold text-[#9A4A07]">
-                      Assessment Year {CURRENT_ASSESSMENT_YEAR}
+                      Assessment Year {selectedAy}
                     </p>
                   </div>
                   <div className="mt-2 space-y-1">
                     <Link
                       href="/verify-pan"
-                      onClick={() => {
-                        localStorage.removeItem('verified_pan');
-                        localStorage.removeItem('verified_name');
-                        localStorage.removeItem('parsedTaxData');
-                        setFilingMenuOpen(false);
-                      }}
+                      onClick={() => void handleResetDraft()}
                       className="block rounded-lg px-3 py-2 text-xs font-semibold text-[#092645] hover:bg-[#F5F7FA]"
                     >
                       + Switch PAN / File for family member
@@ -448,10 +509,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            {/* Assessment Year Pill */}
-            <span className="hidden rounded-md border border-[#E2E8F0] bg-[#F5F7FA] px-2.5 py-1.5 text-xs font-bold text-[#092645] md:inline-flex">
-              AY {CURRENT_ASSESSMENT_YEAR}
-            </span>
+            {/* Assessment Year Switcher */}
+            <select
+              aria-label="Assessment Year"
+              value={selectedAy}
+              onChange={(e) => {
+                setSelectedAy(e.target.value);
+                notifyWorkflowUpdated();
+              }}
+              className="hidden h-[38px] cursor-pointer rounded-lg border border-[#E2E8F0] bg-[#F5F7FA] px-2.5 text-xs font-bold text-[#092645] outline-none hover:border-[#CBD5E1] focus:border-[#092645] md:inline-block"
+            >
+              {SUPPORTED_ASSESSMENT_YEARS.map((ayOption) => (
+                <option key={ayOption} value={ayOption}>
+                  AY {ayOption}
+                </option>
+              ))}
+            </select>
 
             {/* AI Studio Shortcut */}
             <Link

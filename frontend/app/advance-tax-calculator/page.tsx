@@ -158,19 +158,27 @@ export default function AdvanceTaxCalculatorPage() {
                           <tr>
                             <th className="px-4 py-3 text-left" scope="col">Due Date</th>
                             <th className="px-4 py-3 text-right" scope="col">Cumulative Target</th>
+                            <th className="px-4 py-3 text-right" scope="col">Net Due Now</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#E2E8F0]">
-                          {instalments.map(({ due, share }) => (
-                            <tr key={due}>
-                              <th className="px-4 py-3 text-left font-medium text-[#092645]" scope="row">
-                                {due} ({share}%)
-                              </th>
-                              <td className="px-4 py-3 text-right font-semibold text-[#092645] tabular-nums">
-                                {formatINR((advanceTax * share) / 100)}
-                              </td>
-                            </tr>
-                          ))}
+                          {instalments.map(({ due, share }) => {
+                            const cumTarget = (advanceTax * share) / 100;
+                            const netDue = Math.max(0, cumTarget - result.paid);
+                            return (
+                              <tr key={due}>
+                                <th className="px-4 py-3 text-left font-medium text-[#092645]" scope="row">
+                                  {due} ({share}%)
+                                </th>
+                                <td className="px-4 py-3 text-right font-semibold text-[#092645] tabular-nums">
+                                  {formatINR(cumTarget)}
+                                </td>
+                                <td className="px-4 py-3 text-right font-semibold text-[#9A4A07] tabular-nums">
+                                  {formatINR(netDue)}
+                                </td>
+                              </tr>
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>

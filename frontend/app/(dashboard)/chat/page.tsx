@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bot,
   Check,
+  CheckCircle2,
   Copy,
   Loader2,
+  Plus,
   RefreshCw,
   Send,
   ShieldAlert,
@@ -13,40 +15,130 @@ import {
   Trash2,
   User,
 } from 'lucide-react';
+import { SafeMarkdown } from '@/components/SafeMarkdown';
 import { BRAND_NAME } from '@/lib/brand';
-import { CURRENT_ASSESSMENT_YEAR } from '@/lib/assessmentYear';
-import { Badge, Button, Card, PageHeader } from '@/components/ui';
-import { useStorageItem } from '@/lib/format';
+import { formatAssessmentYearLabel, useSelectedAssessmentYear } from '@/lib/assessmentYear';
+import { getApiBaseUrl, getAuthToken } from '@/lib/auth-client';
+import { Alert, Badge, Button, Card, PageHeader, Select } from '@/components/ui';
+import { formatINR, useStorageItem } from '@/lib/format';
+import { notifyWorkflowUpdated } from '@/lib/workflow';
 
 export interface ChatMessage {
   role: 'user' | 'assistant';
   text: string;
   isError?: boolean;
+  toolUsed?: string | null;
+  proposedChanges?: Record<string, unknown> | null;
 }
 
+type ChatSessionSummary = {
+  id: number;
+  title: string;
+  assessment_year: string;
+  message_count: number;
+};
+
 const quickPrompts = [
-  { title: 'Compare Regimes', query: 'Based on my salary, should I choose Old or New Tax Regime?' },
-  { title: '80C & 80D Limits', query: 'What are all the deductions I can claim to reduce tax under Old Regime?' },
-  { title: 'HRA Formula', query: 'How can I calculate my maximum HRA exemption?' },
-  { title: 'Capital Gains Rates', query: 'What are the latest STCG and LTCG tax rates on shares and mutual funds?' },
+  { title: 'Compare Regimes', query: 'Based on my draft salary and deductions, should I choose Old or New Tax Regime?' },
+  { title: 'What-if +₹20k 80C', query: 'How much tax can I save if I invest another ₹20,000 in Section 80C?' },
+  { title: '80C & 80D Limits', query: 'What deductions can I claim under Old Regime (80C, 80D, 80CCD)?' },
+  { title: 'HRA & Capital Gains', query: 'How is HRA exemption calculated and what are STCG/LTCG equity rates?' },
 ];
 
 export default function ChatPage() {
-  const initialGreeting: ChatMessage = {
-    role: 'assistant',
-    text:
-      `Hello! I am the **${BRAND_NAME} AI Tax Assistant** for **AY ${CURRENT_ASSESSMENT_YEAR}**.\n\n` +
-      'Ask about Form 16 items, Old vs New tax slabs, Section 80C/80D/HRA deductions, or capital gains rules. Keep PAN numbers, OTPs, and passwords out of chat.',
-  };
+  const [selectedAy] = useSelectedAssessmentYear();
+  const initialGreeting: ChatMessage = useMemo(
+    () => ({
+      role: 'assistant',
+      text:
+        `Hello! I am the **${BRAND_NAME} AI Tax Studio** for **${formatAssessmentYearLabel(selectedAy)}**.\n\n` +
+        'I link securely to a PII-redacted summary of your return draft (excluding PAN/bank numbers) and use TAXVA’s deterministic calculation engine for regime and tax-saving questions.',
+    }),
+    [selectedAy],
+  );
 
+  const [sessions, setSessions] = useState<ChatSessionSummary[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<number | null>(null);
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([initialGreeting]);
   const [loading, setLoading] = useState(false);
+  const [applyingProposed, setApplyingProposed] = useState(false);
+  const [applySuccessMsg, setApplySuccessMsg] = useState<string>('');
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const storedTaxData = useStorageItem('parsedTaxData');
   const hasDraftContext = Boolean(storedTaxData);
   const [lastFailedPrompt, setLastFailedPrompt] = useState<string | null>(null);
+  const [sessionsTick, setSessionsTick] = useState(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const token = getAuthToken();
+    if (!token) return;
+    const controller = new AbortController();
+    fetch(`${getApiBaseUrl()}/api/chat/sessions`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!controller.signal.aborted && Array.isArray(data?.sessions)) {
+          setSessions(data.sessions);
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [sessionsTick]);
+
+  const handleSelectSession = async (sessionIdStr: string) => {
+    if (!sessionIdStr) {
+      setActiveSessionId(null);
+      setMessages([initialGreeting]);
+      return;
+    }
+    const sid = Number(sessionIdStr);
+    const token = getAuthToken();
+    if (!token || !sid) return;
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/chat/sessions/${sid}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      setActiveSessionId(sid);
+      const loaded: ChatMessage[] = Array.isArray(data.messages)
+        ? data.messages.map((m: { role: 'user' | 'assistant'; content: string; tool_used?: string | null }) => ({
+            role: m.role,
+            text: m.content,
+            toolUsed: m.tool_used ?? null,
+          }))
+        : [];
+      setMessages(loaded.length > 0 ? loaded : [initialGreeting]);
+    } catch {}
+  };
+
+  const handleNewConversation = () => {
+    setActiveSessionId(null);
+    setMessages([initialGreeting]);
+    setLastFailedPrompt(null);
+    setApplySuccessMsg('');
+  };
+
+  const handleDeleteSession = async () => {
+    if (!activeSessionId) {
+      handleNewConversation();
+      return;
+    }
+    const token = getAuthToken();
+    if (token) {
+      await fetch(`${getApiBaseUrl()}/api/chat/sessions/${activeSessionId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {});
+    }
+    setSessionsTick((n) => n + 1);
+    handleNewConversation();
+  };
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -61,11 +153,12 @@ export default function ChatPage() {
     setMessages(currentMessages);
     setInput('');
     setLastFailedPrompt(null);
+    setApplySuccessMsg('');
     setLoading(true);
 
     try {
       const parsedData = localStorage.getItem('parsedTaxData');
-      const token = localStorage.getItem('access_token');
+      const token = getAuthToken();
 
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -74,7 +167,6 @@ export default function ChatPage() {
       if (parsedData) {
         try {
           const raw = JSON.parse(parsedData);
-          // Avoid sending PAN into chat payload unnecessarily
           userContext = {
             gross_salary: raw.gross_salary,
             deductions_80c: raw.deductions_80c,
@@ -88,11 +180,12 @@ export default function ChatPage() {
         }
       }
 
-      const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-      const res = await fetch(`${API_URL}/api/chat`, {
+      const res = await fetch(`${getApiBaseUrl()}/api/chat`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
+          session_id: activeSessionId,
+          assessment_year: selectedAy,
           messages: currentMessages
             .filter((m) => !m.isError)
             .map((m) => ({ role: m.role, content: m.text })),
@@ -105,7 +198,19 @@ export default function ChatPage() {
       }
 
       const data = await res.json();
-      setMessages([...currentMessages, { role: 'assistant', text: data.reply }]);
+      if (data.session_id && !activeSessionId) {
+        setActiveSessionId(Number(data.session_id));
+      }
+      setMessages([
+        ...currentMessages,
+        {
+          role: 'assistant',
+          text: data.reply,
+          toolUsed: data.tool_results?.tool_used ?? null,
+          proposedChanges: data.proposed_changes ?? null,
+        },
+      ]);
+      setSessionsTick((n) => n + 1);
     } catch (error) {
       console.error('Chat error:', error);
       setLastFailedPrompt(text);
@@ -122,56 +227,39 @@ export default function ChatPage() {
     }
   };
 
+  const handleApplyProposedChange = async (proposed: Record<string, unknown>) => {
+    const token = getAuthToken();
+    if (!token) return;
+    setApplyingProposed(true);
+    setApplySuccessMsg('');
+    try {
+      const payload: Record<string, unknown> = { assessment_year: selectedAy };
+      for (const [k, v] of Object.entries(proposed)) {
+        if (k !== 'requires_user_confirmation' && typeof v === 'number') {
+          payload[k] = v;
+        }
+      }
+      const res = await fetch(`${getApiBaseUrl()}/api/profile`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        setApplySuccessMsg('Confirmed tax deduction update saved to your active return draft.');
+        notifyWorkflowUpdated();
+      }
+    } finally {
+      setApplyingProposed(false);
+    }
+  };
+
   const copyToClipboard = (text: string, idx: number) => {
     navigator.clipboard.writeText(text);
     setCopiedIdx(idx);
     setTimeout(() => setCopiedIdx(null), 2000);
-  };
-
-  const renderFormatted = (content: string) => {
-    const lines = content.split('\n');
-    return (
-      <div className="space-y-2 text-sm leading-relaxed">
-        {lines.map((line, idx) => {
-          if (!line.trim()) return <div key={idx} className="h-1" />;
-          if (line.startsWith('### ')) {
-            return (
-              <h3 key={idx} className="mt-2 mb-1 font-heading text-base font-bold text-[#092645]">
-                {line.replace('### ', '')}
-              </h3>
-            );
-          }
-          if (line.startsWith('**') && line.endsWith('**')) {
-            return (
-              <p key={idx} className="font-bold text-[#092645]">
-                {line.replace(/\*\*/g, '')}
-              </p>
-            );
-          }
-          if (line.startsWith('- ') || line.startsWith('* ')) {
-            const raw = line.substring(2);
-            return (
-              <div key={idx} className="flex items-start gap-2 pl-1">
-                <span className="mt-0.5 shrink-0 font-bold text-[#F58220]">•</span>
-                <span
-                  dangerouslySetInnerHTML={{
-                    __html: raw.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-[#092645]">$1</strong>'),
-                  }}
-                />
-              </div>
-            );
-          }
-          return (
-            <p
-              key={idx}
-              dangerouslySetInnerHTML={{
-                __html: line.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-[#092645]">$1</strong>'),
-              }}
-            />
-          );
-        })}
-      </div>
-    );
   };
 
   return (
@@ -179,31 +267,45 @@ export default function ChatPage() {
       <PageHeader
         breadcrumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'AI Tax Studio' }]}
         title={`${BRAND_NAME} AI Tax Studio`}
-        subtitle={`Conversational guidance for Indian Income Tax rules (AY ${CURRENT_ASSESSMENT_YEAR}).`}
+        subtitle={`Context-aware guidance powered by TAXVA's deterministic tax engine (${formatAssessmentYearLabel(selectedAy)}).`}
         actions={
-          <div className="flex items-center gap-2">
-            {hasDraftContext && <Badge variant="orange">Draft Salary Context Linked</Badge>}
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setMessages([initialGreeting]);
-                setLastFailedPrompt(null);
-              }}
-            >
+          <div className="flex flex-wrap items-center gap-2">
+            {hasDraftContext && <Badge variant="orange">Draft Context Linked (PAN Redacted)</Badge>}
+            {sessions.length > 0 && (
+              <Select
+                aria-label="Conversation history"
+                value={activeSessionId ? String(activeSessionId) : ''}
+                onChange={(e) => void handleSelectSession(e.target.value)}
+                className="max-w-[200px]"
+              >
+                <option value="">Current / New Chat</option>
+                {sessions.map((s) => (
+                  <option key={s.id} value={String(s.id)}>
+                    {s.title} ({s.message_count})
+                  </option>
+                ))}
+              </Select>
+            )}
+            <Button variant="secondary" size="sm" onClick={handleNewConversation}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>New</span>
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => void handleDeleteSession()}>
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Clear Chat</span>
+              <span>{activeSessionId ? 'Delete' : 'Clear'}</span>
             </Button>
           </div>
         }
       />
+
+      {applySuccessMsg && <Alert variant="success">{applySuccessMsg}</Alert>}
 
       <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {/* Disclaimer Strip */}
         <div className="flex items-center gap-2 border-b border-[#E2E8F0] bg-[#FFF2E6]/60 px-4 py-2 text-xs text-[#092645]">
           <ShieldAlert className="h-4 w-4 shrink-0 text-[#9A4A07]" aria-hidden="true" />
           <span>
-            AI guidance is informational only and not formal Chartered Accountant representation. Do not enter PANs or OTPs.
+            Informational guidance only — not guaranteed professional tax or CA representation. Do not enter PANs, bank details, or OTPs.
           </span>
         </div>
 
@@ -237,9 +339,37 @@ export default function ChatPage() {
                   {msg.role === 'user' ? (
                     <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.text}</p>
                   ) : (
-                    renderFormatted(msg.text)
+                    <>
+                      {msg.toolUsed && (
+                        <div className="mb-2">
+                          <Badge variant="navy">Verified Calculation Tool: {msg.toolUsed}</Badge>
+                        </div>
+                      )}
+                      <SafeMarkdown content={msg.text} />
+                    </>
                   )}
                 </div>
+
+                {msg.proposedChanges && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#F58220]/40 bg-[#FFF2E6] px-3 py-2 text-xs">
+                    <span className="font-semibold text-[#092645]">
+                      Proposed update:{' '}
+                      {Object.entries(msg.proposedChanges)
+                        .filter(([k]) => k !== 'requires_user_confirmation')
+                        .map(([k, v]) => `${k} = ${typeof v === 'number' ? formatINR(v) : String(v)}`)
+                        .join(', ')}
+                    </span>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      loading={applyingProposed}
+                      onClick={() => void handleApplyProposedChange(msg.proposedChanges!)}
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Confirm &amp; Apply to Draft</span>
+                    </Button>
+                  </div>
+                )}
 
                 {msg.role === 'assistant' && !msg.isError && (
                   <button
@@ -262,7 +392,7 @@ export default function ChatPage() {
                 )}
 
                 {msg.isError && lastFailedPrompt && idx === messages.length - 1 && (
-                  <Button variant="secondary" size="sm" onClick={() => handleSend(lastFailedPrompt)}>
+                  <Button variant="secondary" size="sm" onClick={() => void handleSend(lastFailedPrompt)}>
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Retry Question</span>
                   </Button>
@@ -293,7 +423,7 @@ export default function ChatPage() {
               <button
                 key={q.title}
                 type="button"
-                onClick={() => handleSend(q.query)}
+                onClick={() => void handleSend(q.query)}
                 disabled={loading}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F5F7FA] px-3 py-1.5 text-xs font-semibold text-[#092645] transition-colors hover:border-[#F58220] hover:bg-[#FFF2E6] disabled:opacity-50"
               >
@@ -308,7 +438,7 @@ export default function ChatPage() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            handleSend();
+            void handleSend();
           }}
           className="shrink-0 border-t border-[#E2E8F0] bg-white p-3 sm:p-4"
         >

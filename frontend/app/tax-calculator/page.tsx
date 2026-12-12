@@ -23,8 +23,12 @@ const inputs = [
 
 const rows = [
   { label: 'Gross income', field: 'gross_income' },
-  { label: 'Deductions & exemptions', field: 'total_deductions' },
+  { label: 'Standard deduction', field: 'standard_deduction' },
+  { label: 'Deductions & exemptions (total)', field: 'total_deductions' },
   { label: 'Taxable income', field: 'taxable_income' },
+  { label: 'Slab tax (before rebate)', field: 'slab_tax' },
+  { label: 'Section 87A rebate', field: 'rebate_87a' },
+  { label: 'Marginal relief', field: 'marginal_relief' },
   { label: 'Surcharge (after marginal relief)', field: 'surcharge' },
   { label: 'Health & education cess (4%)', field: 'cess' },
   { label: 'Total estimated tax', field: 'total_tax' },
@@ -166,10 +170,10 @@ export default function TaxCalculatorPage() {
                               {label}
                             </th>
                             <td className="px-4 py-3 text-right font-semibold text-[#092645] tabular-nums">
-                              {formatINR(result.old_regime[field])}
+                              {formatINR(result.old_regime[field] ?? 0)}
                             </td>
                             <td className="px-4 py-3 text-right font-semibold text-[#092645] tabular-nums">
-                              {formatINR(result.new_regime[field])}
+                              {formatINR(result.new_regime[field] ?? 0)}
                             </td>
                           </tr>
                         ))}

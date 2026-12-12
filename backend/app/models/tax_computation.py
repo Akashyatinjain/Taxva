@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, Text, DateTime, ForeignKey
+from sqlalchemy import Boolean, Column, Integer, String, Float, Text, DateTime, ForeignKey
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 import json
@@ -27,8 +27,12 @@ class TaxComputation(Base):
 
     # Result
     recommended_regime = Column(String, default="new")
+    selected_regime = Column(String(10), nullable=True)
     tax_savings = Column(Float, default=0.0)  # how much user saves by picking the better regime
     refund_due = Column(Float, default=0.0)   # TDS paid minus total tax
+    profile_version = Column(Integer, default=1, nullable=False)
+    is_stale = Column(Boolean, default=False, nullable=False)
+    rule_version = Column(String(40), default="ITD-AY-ENGINE-v2", nullable=False)
 
     # Store full breakdown as JSON text (SQLite compatible)
     old_regime_details = Column(Text, nullable=True)  # JSON string

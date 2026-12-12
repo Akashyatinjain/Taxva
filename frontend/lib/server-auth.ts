@@ -24,10 +24,10 @@ export async function verifyPassword(plain: string, hashed: string): Promise<boo
   return bcrypt.compare(plain, hashed);
 }
 
-export async function signAccessToken(email: string): Promise<string> {
+export async function signAccessToken(email: string, tokenVersion = 1): Promise<string> {
   const expiryMinutes = Number(process.env.ACCESS_TOKEN_EXPIRE_MINUTES || DEFAULT_EXPIRY_MINUTES);
   const expSeconds = Math.floor(Date.now() / 1000) + expiryMinutes * 60;
-  return new SignJWT({ sub: email })
+  return new SignJWT({ sub: email, tv: tokenVersion })
     .setProtectedHeader({ alg: 'HS256' })
     .setExpirationTime(expSeconds)
     .sign(getJwtSecretBytes());
@@ -54,9 +54,14 @@ export async function getAuthenticatedUser(authHeader: string | null) {
         email: true,
         fullName: true,
         isActive: true,
+        tokenVersion: true,
         createdAt: true,
       },
     });
+    if (!user) return null;
+    if (typeof payload.tv === 'number' && payload.tv !== user.tokenVersion) {
+      return null;
+    }
     return user;
   } catch {
     return null;

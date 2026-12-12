@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { PublicFooter } from '@/components/PublicFooter';
 import { PublicHeader } from '@/components/PublicHeader';
-import { Badge, Card, FormField, Input } from '@/components/ui';
+import { Alert, Badge, Button, Card, FormField, Input } from '@/components/ui';
 import { formatINR } from '@/lib/format';
 
 export default function NPSCalculator() {
@@ -11,11 +11,12 @@ export default function NPSCalculator() {
   const [age, setAge] = useState<number | ''>('');
   const [rate, setRate] = useState<number | ''>('');
 
-  const currentInvestment = Number(investment) || 0;
-  const currentAge = Number(age) || 0;
-  const currentRate = Number(rate) || 0;
+  const currentInvestment = Math.max(0, Number(investment) || 0);
+  const hasValidAge = age !== '' && Number(age) >= 18 && Number(age) < 60;
+  const currentAge = hasValidAge ? Number(age) : 0;
+  const currentRate = Math.max(0, Math.min(30, Number(rate) || 0));
 
-  const years = Math.max(0, 60 - currentAge);
+  const years = hasValidAge ? Math.max(0, 60 - currentAge) : 0;
   const months = years * 12;
   const monthlyRate = currentRate / 100 / 12;
   const futureValue =
@@ -26,6 +27,14 @@ export default function NPSCalculator() {
       : currentInvestment * ((Math.pow(1 + monthlyRate, months) - 1) / monthlyRate) * (1 + monthlyRate);
   const investedAmount = currentInvestment * months;
   const estimatedReturns = Math.max(0, futureValue - investedAmount);
+  const lumpSum60 = futureValue * 0.6;
+  const annuity40 = futureValue * 0.4;
+
+  const handleReset = () => {
+    setInvestment('');
+    setAge('');
+    setRate('');
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-white text-[#092645]">
@@ -57,7 +66,7 @@ export default function NPSCalculator() {
               />
             </FormField>
 
-            <FormField label="Current Age (Years)" htmlFor="nps-age" hint="Compounded until retirement age 60.">
+            <FormField label="Current Age (Years)" htmlFor="nps-age" hint="Compounded until retirement age 60 (eligible ages 18–59).">
               <Input
                 id="nps-age"
                 type="number"
@@ -81,11 +90,25 @@ export default function NPSCalculator() {
                 onChange={(e) => setRate(e.target.value === '' ? '' : Number(e.target.value))}
               />
             </FormField>
+
+            <Button type="button" variant="secondary" onClick={handleReset} className="w-full">
+              Reset Calculator
+            </Button>
           </Card>
 
           <div className="rounded-xl bg-[#092645] p-6 text-white shadow-sm sm:p-7">
             <h2 className="font-heading text-lg font-bold text-[#FFA654]">Projected Corpus at Age 60</h2>
-            <p className="mt-1 text-xs text-slate-300">Horizon: {years} years ({months} monthly contributions)</p>
+            <p className="mt-1 text-xs text-slate-300">
+              {age !== '' && !hasValidAge
+                ? 'Enter a current age between 18 and 59 years.'
+                : `Horizon: ${years} years (${months} monthly contributions)`}
+            </p>
+
+            {age !== '' && Number(age) >= 60 && (
+              <div className="mt-4">
+                <Alert variant="warning">At age 60 or above, regular Tier-I accumulation horizon up to 60 has completed.</Alert>
+              </div>
+            )}
 
             <dl className="mt-6 space-y-4">
               <div className="flex items-center justify-between border-b border-white/15 pb-3">
@@ -95,6 +118,14 @@ export default function NPSCalculator() {
               <div className="flex items-center justify-between border-b border-white/15 pb-3">
                 <dt className="text-sm text-slate-300">Estimated Gains</dt>
                 <dd className="font-heading text-xl font-bold text-[#FFA654] tabular-nums">{formatINR(estimatedReturns)}</dd>
+              </div>
+              <div className="flex items-center justify-between border-b border-white/15 pb-3">
+                <dt className="text-sm text-slate-300">60% Tax-Free Lump Sum</dt>
+                <dd className="font-heading text-lg font-bold text-white tabular-nums">{formatINR(lumpSum60)}</dd>
+              </div>
+              <div className="flex items-center justify-between border-b border-white/15 pb-3">
+                <dt className="text-sm text-slate-300">40% Mandatory Annuity</dt>
+                <dd className="font-heading text-lg font-bold text-slate-200 tabular-nums">{formatINR(annuity40)}</dd>
               </div>
               <div className="flex items-center justify-between pt-1">
                 <dt className="text-sm font-semibold text-white">Total Pension Wealth</dt>

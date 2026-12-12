@@ -38,14 +38,18 @@ def generate_itr1_json(user_data: dict, tax_computation: dict, assessment_year: 
                         "SurNameOrOrgName": user_data.get("last_name", "")
                     },
                     "PAN": pan,
+                    "DOB": user_data.get("dob", "1990-01-01"),
                     "Address": {
-                        "ResidenceNo": "123",
-                        "CityOrTownOrDistrict": "Mumbai",
-                        "StateCode": "14",
+                        "ResidenceNo": user_data.get("residence_no") or user_data.get("address") or "123",
+                        "CityOrTownOrDistrict": user_data.get("city") or "Mumbai",
+                        "StateCode": user_data.get("state_code") or "14",
                         "CountryCode": "91",
-                        "PinCode": "400001"
+                        "PinCode": user_data.get("pincode") or "400001"
                     },
-                    "MobileNo": user_data.get("phone", "9876543210")
+                    "Phone": {
+                        "MobileNo": user_data.get("phone", "9876543210"),
+                        "EmailAddress": user_data.get("email", "")
+                    },
                 },
 
                 "FilingStatus": {

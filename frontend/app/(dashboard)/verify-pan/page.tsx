@@ -13,17 +13,70 @@ import {
   ShieldCheck,
   UserCheck,
 } from 'lucide-react';
-import { Alert, Badge, Button, Card, Dialog, FormField, Input, PageHeader, Stepper } from '@/components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  FormField,
+  Input,
+  PageHeader,
+  Select,
+  Stepper,
+} from '@/components/ui';
 import { ITR_FILING_STEPS } from '@/lib/filing-steps';
-import { CURRENT_ASSESSMENT_YEAR } from '@/lib/assessmentYear';
-import { useStorageItem } from '@/lib/format';
+import {
+  formatAssessmentYearLabel,
+  SUPPORTED_ASSESSMENT_YEARS,
+  useSelectedAssessmentYear,
+} from '@/lib/assessmentYear';
+import { extractApiError, getApiBaseUrl, getAuthToken } from '@/lib/auth-client';
+import { useStorageItem, writeClientStorage } from '@/lib/format';
+import { notifyWorkflowUpdated } from '@/lib/workflow';
 
 type FlowStep = 'pan_input' | 'itd_otp' | 'prefilling';
+type PanState =
+  | 'not_verified'
+  | 'format_validated'
+  | 'verification_pending'
+  | 'provider_verified'
+  | 'verification_failed'
+  | 'provider_unavailable';
 
 const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 
+function validateDob(dobStr: string): string | null {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dobStr.trim());
+  if (!m) return 'Enter Date of Birth in DD/MM/YYYY format.';
+  const day = parseInt(m[1], 10);
+  const month = parseInt(m[2], 10);
+  const year = parseInt(m[3], 10);
+  const dt = new Date(year, month - 1, day);
+  if (
+    dt.getFullYear() !== year ||
+    dt.getMonth() !== month - 1 ||
+    dt.getDate() !== day ||
+    year < 1920 ||
+    dt > new Date()
+  ) {
+    return 'Enter a valid calendar Date of Birth (cannot be in the future).';
+  }
+  return null;
+}
+
+const PAN_STATE_BADGES: Record<PanState, { label: string; variant: 'neutral' | 'orange' | 'navy' | 'success' | 'warning' | 'error' }> = {
+  not_verified: { label: 'Not Verified', variant: 'neutral' },
+  format_validated: { label: 'Format Validated (Test/Manual)', variant: 'orange' },
+  verification_pending: { label: 'Verification Pending', variant: 'navy' },
+  provider_verified: { label: 'Government / Provider Verified', variant: 'success' },
+  verification_failed: { label: 'Verification Failed', variant: 'error' },
+  provider_unavailable: { label: 'Manual Fallback (Provider Unavailable)', variant: 'warning' },
+};
+
 export default function StartFilingWorkflowPage() {
   const router = useRouter();
+  const [selectedAy, setSelectedAy] = useSelectedAssessmentYear();
 
   const storedPan = useStorageItem('verified_pan');
   const storedName = useStorageItem('verified_name');
@@ -32,6 +85,11 @@ export default function StartFilingWorkflowPage() {
   const [panInput, setPanInput] = useState<string | null>(null);
   const [nameInput, setNameInput] = useState<string | null>(null);
   const [dob, setDob] = useState('');
+  const [taxpayerCategory, setTaxpayerCategory] = useState<'individual' | 'huf'>('individual');
+  const [residentialStatus, setResidentialStatus] = useState<'resident' | 'nri'>('resident');
+  const [panState, setPanState] = useState<PanState>('not_verified');
+  const [panSource, setPanSource] = useState<string | null>(null);
+  const [statusNote, setStatusNote] = useState<string>('');
   const [itdOtp, setItdOtp] = useState(['', '', '', '', '', '']);
 
   const panNumber = panInput ?? storedPan;
@@ -40,11 +98,44 @@ export default function StartFilingWorkflowPage() {
   const setNameAsPerPan = (val: string) => setNameInput(val);
 
   const [loading, setLoading] = useState(false);
+  const [otpResending, setOtpResending] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [supportOpen, setSupportOpen] = useState(false);
   const [resendTimer, setResendTimer] = useState(150);
 
   const itdRefs = useRef<(HTMLInputElement | null)[]>([]);
+
+  useEffect(() => {
+    const token = getAuthToken();
+    if (!token) return;
+    const controller = new AbortController();
+    fetch(`${getApiBaseUrl()}/api/itr/pan-status`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+      cache: 'no-store',
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data || controller.signal.aborted) return;
+        if (data.pan) {
+          setPanInput(data.pan);
+          writeClientStorage('verified_pan', data.pan);
+        }
+        if (data.dob) setDob(data.dob);
+        if (data.taxpayer_category === 'huf' || data.taxpayer_category === 'individual') {
+          setTaxpayerCategory(data.taxpayer_category);
+        }
+        if (data.residential_status === 'nri' || data.residential_status === 'resident') {
+          setResidentialStatus(data.residential_status);
+        }
+        if (data.status && data.status in PAN_STATE_BADGES) {
+          setPanState(data.status as PanState);
+        }
+        if (data.source) setPanSource(data.source);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     if (currentStep !== 'itd_otp' || resendTimer <= 0) return;
@@ -91,6 +182,7 @@ export default function StartFilingWorkflowPage() {
   const handlePanSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
+    setStatusNote('');
 
     const cleanPan = panNumber.trim().toUpperCase();
     if (!PAN_REGEX.test(cleanPan)) {
@@ -98,15 +190,17 @@ export default function StartFilingWorkflowPage() {
       return;
     }
 
-    if (!dob.trim()) {
-      setErrorMessage('Specify your Date of Birth in DD/MM/YYYY format.');
+    const dobErr = validateDob(dob);
+    if (dobErr) {
+      setErrorMessage(dobErr);
       return;
     }
 
     setLoading(true);
+    setPanState('verification_pending');
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+      const token = getAuthToken();
+      const API_URL = getApiBaseUrl();
 
       const res = await fetch(`${API_URL}/api/itr/verify-pan`, {
         method: 'POST',
@@ -118,23 +212,40 @@ export default function StartFilingWorkflowPage() {
           pan_number: cleanPan,
           name: nameAsPerPan.trim() || 'Taxpayer',
           dob: dob.trim(),
+          assessment_year: selectedAy,
+          taxpayer_category: taxpayerCategory,
+          residential_status: residentialStatus,
+          allow_manual_fallback: true,
           otp: '',
         }),
       });
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setErrorMessage(data.detail || 'PAN verification failed. Verify your PAN and date of birth.');
+        setPanState('verification_failed');
+        setErrorMessage(extractApiError(data, res.status, 'PAN verification failed. Check your PAN and date of birth.'));
         return;
       }
 
-      localStorage.setItem('verified_pan', cleanPan);
-      const displayName = data.name || nameAsPerPan || 'Taxpayer';
-      localStorage.setItem('verified_name', displayName);
+      writeClientStorage('verified_pan', cleanPan);
+      const displayName = data.name || nameAsPerPan.trim();
+      if (displayName) {
+        writeClientStorage('verified_name', displayName);
+      }
       if (data.simulated) {
-        localStorage.setItem('is_simulated_filing', 'true');
+        writeClientStorage('is_simulated_filing', 'true');
       } else {
-        localStorage.removeItem('is_simulated_filing');
+        writeClientStorage('is_simulated_filing', null);
+      }
+
+      const nextState = (data.verification_state || data.status || 'format_validated') as PanState;
+      setPanState(nextState in PAN_STATE_BADGES ? nextState : 'format_validated');
+      setStatusNote(data.message || '');
+      notifyWorkflowUpdated();
+
+      if (nextState === 'provider_unavailable') {
+        // Provider offline / unconfigured: draft identity saved cleanly, no fake OTP needed
+        return;
       }
 
       const otpRes = await fetch(`${API_URL}/api/itr/generate-otp`, {
@@ -148,21 +259,50 @@ export default function StartFilingWorkflowPage() {
 
       if (!otpRes.ok) {
         const otpErr = await otpRes.json().catch(() => ({}));
-        setErrorMessage(otpErr.detail || 'PAN saved, but ITD prefill OTP could not be requested. You can skip to Form 16 upload.');
+        setStatusNote(
+          extractApiError(otpErr, otpRes.status, 'PAN saved to your draft. ITD prefill OTP is currently unavailable; proceed to Form 16 upload.'),
+        );
         return;
       }
 
       const otpData = await otpRes.json().catch(() => ({}));
       if (otpData.simulated) {
-        localStorage.setItem('is_simulated_filing', 'true');
+        writeClientStorage('is_simulated_filing', 'true');
       }
 
       setResendTimer(150);
       setCurrentStep('itd_otp');
     } catch (err: unknown) {
+      setPanState('verification_failed');
       setErrorMessage(err instanceof Error ? err.message : 'Network error during PAN verification. Please retry.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    setOtpResending(true);
+    setErrorMessage('');
+    try {
+      const token = getAuthToken();
+      const res = await fetch(`${getApiBaseUrl()}/api/itr/generate-otp`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ pan_number: panNumber.trim().toUpperCase() }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setErrorMessage(extractApiError(data, res.status, 'Unable to resend ITD OTP right now.'));
+        return;
+      }
+      setResendTimer(150);
+    } catch {
+      setErrorMessage('Network error while requesting a new OTP.');
+    } finally {
+      setOtpResending(false);
     }
   };
 
@@ -178,8 +318,8 @@ export default function StartFilingWorkflowPage() {
     setCurrentStep('prefilling');
 
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+      const token = getAuthToken();
+      const API_URL = getApiBaseUrl();
 
       const res = await fetch(`${API_URL}/api/itr/prefill`, {
         method: 'POST',
@@ -195,7 +335,7 @@ export default function StartFilingWorkflowPage() {
 
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
-        setErrorMessage(errData.detail || 'Could not verify OTP or fetch prefill data.');
+        setErrorMessage(extractApiError(errData, res.status, 'Could not verify OTP or fetch prefill data.'));
         setCurrentStep('itd_otp');
         setLoading(false);
         return;
@@ -203,12 +343,12 @@ export default function StartFilingWorkflowPage() {
 
       const data = await res.json();
       if (data.simulated) {
-        localStorage.setItem('is_simulated_filing', 'true');
+        writeClientStorage('is_simulated_filing', 'true');
       } else {
-        localStorage.removeItem('is_simulated_filing');
+        writeClientStorage('is_simulated_filing', null);
       }
 
-      localStorage.setItem(
+      writeClientStorage(
         'parsedTaxData',
         JSON.stringify({
           gross_salary: data.gross_salary || 0,
@@ -218,10 +358,11 @@ export default function StartFilingWorkflowPage() {
           capital_gains: data.capital_gains || 0,
           other_income: (data.interest_income || 0) + (data.dividend_income || 0),
           pan: panNumber.trim().toUpperCase(),
+          itr1_eligible: data.itr1_eligible !== false,
           simulated: Boolean(data.simulated),
         }),
       );
-
+      notifyWorkflowUpdated();
       router.push('/review');
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : 'Unable to reach ITD data service.');
@@ -233,8 +374,9 @@ export default function StartFilingWorkflowPage() {
   const handleSkip = () => {
     const clean = panNumber.trim().toUpperCase();
     if (clean) {
-      localStorage.setItem('verified_pan', clean);
+      writeClientStorage('verified_pan', clean);
     }
+    notifyWorkflowUpdated();
     router.push('/upload');
   };
 
@@ -251,7 +393,7 @@ export default function StartFilingWorkflowPage() {
             ? 'Authorize ITD prefill OTP'
             : 'Importing tax records'
         }
-        subtitle={`Step 1 of your AY ${CURRENT_ASSESSMENT_YEAR} preparation flow. Or skip straight to Form 16 PDF upload.`}
+        subtitle={`Step 1 of your ${formatAssessmentYearLabel(selectedAy)} preparation flow. Or skip straight to Form 16 PDF upload.`}
         actions={
           <Button variant="secondary" size="sm" onClick={() => setSupportOpen(true)}>
             <MessageSquare className="h-4 w-4 text-[#F58220]" aria-hidden="true" />
@@ -351,11 +493,16 @@ export default function StartFilingWorkflowPage() {
           <div className="flex flex-col justify-center p-6 sm:p-10 lg:col-span-7">
             {currentStep === 'pan_input' && (
               <form onSubmit={handlePanSubmit} className="mx-auto w-full max-w-md space-y-5">
-                <div>
-                  <h2 className="font-heading text-xl font-bold text-[#092645] sm:text-2xl">Enter PAN details</h2>
-                  <p className="mt-1 text-sm text-[#475569]">
-                    Verify PAN validity or skip directly to upload your Form 16 PDFs.
-                  </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-heading text-xl font-bold text-[#092645] sm:text-2xl">Enter PAN details</h2>
+                    <p className="mt-1 text-sm text-[#475569]">
+                      Verify identity &amp; taxpayer profile or skip directly to upload your Form 16 PDFs.
+                    </p>
+                  </div>
+                  <Badge variant={PAN_STATE_BADGES[panState].variant}>
+                    {PAN_STATE_BADGES[panState].label}
+                  </Badge>
                 </div>
 
                 {errorMessage && (
@@ -364,18 +511,79 @@ export default function StartFilingWorkflowPage() {
                   </Alert>
                 )}
 
-                <FormField label="PAN Card Number" htmlFor="pan-input" hint="10-character alphanumeric ID (e.g. ABCDE1234F)" required>
-                  <Input
-                    id="pan-input"
-                    type="text"
-                    maxLength={10}
-                    placeholder="ABCDE1234F"
-                    value={panNumber}
-                    onChange={(e) => setPanNumber(e.target.value.toUpperCase())}
-                    className="font-mono uppercase tracking-wider"
-                    required
-                  />
-                </FormField>
+                {statusNote && (
+                  <Alert variant="info" title={panSource ? `Status (${panSource})` : 'Verification status'}>
+                    <div className="space-y-2">
+                      <p>{statusNote}</p>
+                      <Button type="button" variant="primary" size="sm" onClick={() => router.push('/upload')}>
+                        <span>Continue to Step 2 (Upload Form 16)</span>
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </Alert>
+                )}
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FormField label="Assessment Year" htmlFor="pan-ay">
+                    <Select
+                      id="pan-ay"
+                      value={selectedAy}
+                      onChange={(e) => {
+                        setSelectedAy(e.target.value);
+                        notifyWorkflowUpdated();
+                      }}
+                    >
+                      {SUPPORTED_ASSESSMENT_YEARS.map((ay) => (
+                        <option key={ay} value={ay}>
+                          {formatAssessmentYearLabel(ay)}
+                        </option>
+                      ))}
+                    </Select>
+                  </FormField>
+
+                  <FormField label="Residential Status" htmlFor="pan-res">
+                    <Select
+                      id="pan-res"
+                      value={residentialStatus}
+                      onChange={(e) => setResidentialStatus(e.target.value as 'resident' | 'nri')}
+                    >
+                      <option value="resident">Resident Indian (ROR / RNOR)</option>
+                      <option value="nri">Non-Resident (NRI — Sec 87A N/A)</option>
+                    </Select>
+                  </FormField>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FormField label="PAN Card Number" htmlFor="pan-input" hint="10 chars (e.g. ABCDE1234F)" required>
+                    <Input
+                      id="pan-input"
+                      type="text"
+                      maxLength={10}
+                      placeholder="ABCDE1234F"
+                      value={panNumber}
+                      onChange={(e) => setPanNumber(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                      className="font-mono uppercase tracking-wider"
+                      required
+                    />
+                  </FormField>
+
+                  <FormField label="Taxpayer Category" htmlFor="pan-cat">
+                    <Select
+                      id="pan-cat"
+                      value={taxpayerCategory}
+                      onChange={(e) => setTaxpayerCategory(e.target.value as 'individual' | 'huf')}
+                    >
+                      <option value="individual">Individual (ITR-1 / ITR-2)</option>
+                      <option value="huf">HUF (Specialist ITR-2)</option>
+                    </Select>
+                  </FormField>
+                </div>
+
+                {residentialStatus === 'nri' || taxpayerCategory === 'huf' ? (
+                  <Alert variant="warning">
+                    Non-residents and HUF taxpayers are not eligible for ITR-1 (Sahaj) or Section 87A rebate. You can still prepare draft figures before specialist review.
+                  </Alert>
+                ) : null}
 
                 <FormField label="Name as per PAN (Optional)" htmlFor="pan-name">
                   <Input
@@ -469,10 +677,11 @@ export default function StartFilingWorkflowPage() {
                     ) : (
                       <button
                         type="button"
-                        onClick={() => setResendTimer(150)}
-                        className="cursor-pointer font-semibold text-[#092645] underline"
+                        disabled={otpResending}
+                        onClick={handleResendOtp}
+                        className="cursor-pointer font-semibold text-[#092645] underline disabled:opacity-50"
                       >
-                        Reset timer
+                        {otpResending ? 'Sending new OTP…' : 'Resend OTP'}
                       </button>
                     )}
                   </p>

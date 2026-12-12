@@ -10,6 +10,7 @@ from fastapi import HTTPException
 
 from app.config import settings
 from app.core.brand import BRAND_NAME
+from app.core.security import mask_pan
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +69,21 @@ def _is_credits_exhausted(message: str) -> bool:
     return any(w in message.lower() for w in ["credit", "quota", "insufficient", "limit", "exhausted", "balance"])
 
 
+import asyncio
+import weakref
+
+_TOKEN_LOCKS: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock]" = weakref.WeakKeyDictionary()
+
+
+def _get_token_lock() -> asyncio.Lock:
+    loop = asyncio.get_running_loop()
+    lock = _TOKEN_LOCKS.get(loop)
+    if lock is None:
+        lock = asyncio.Lock()
+        _TOKEN_LOCKS[loop] = lock
+    return lock
+
+
 async def get_sandbox_token() -> str:
     """
     Authenticates with Sandbox.co.in and returns an access token.
@@ -97,72 +113,84 @@ async def get_sandbox_token() -> str:
     if _cached_token and time.time() < _cached_token_expiry:
         return _cached_token
 
-    api_key = settings.EXTERNAL_API_KEY
-    api_secret = settings.EXTERNAL_API_SECRET
+    async with _get_token_lock():
+        if r:
+            try:
+                redis_token = r.get(REDIS_TOKEN_KEY)
+                if redis_token:
+                    return redis_token
+            except Exception as e:
+                logger.debug(f"Redis get token error: {e}")
 
-    if not api_key or not api_secret:
-        if settings.DEMO_MODE:
-            logger.warning("Sandbox API credentials not configured; using DEMO_TOKEN because DEMO_MODE=True")
-            return "DEMO_TOKEN"
-        raise HTTPException(status_code=500, detail="Sandbox API credentials not configured.")
+        if _cached_token and time.time() < _cached_token_expiry:
+            return _cached_token
 
-    async with httpx.AsyncClient(timeout=15) as client:
-        try:
-            auth_endpoint = getattr(settings, "SANDBOX_AUTH_ENDPOINT", "/authenticate")
-            response = await client.post(
-                f"{ERI_API_BASE}{auth_endpoint}",
-                headers={
-                    "x-api-key": api_key,
-                    "x-api-secret": api_secret,
-                    "x-api-version": "1.0.0",
-                    "accept": "application/json"
-                }
-            )
+        api_key = settings.EXTERNAL_API_KEY
+        api_secret = settings.EXTERNAL_API_SECRET
 
-            if response.status_code == 200:
-                data = response.json()
-                token = data.get("access_token") or data.get("data", {}).get("access_token")
-                if not token:
-                    raise HTTPException(status_code=500, detail="Sandbox Auth response missing access_token.")
-                _cached_token = token
-                _cached_token_expiry = time.time() + (23 * 3600)  # cache for 23h
-                if r:
-                    try:
-                        r.set(REDIS_TOKEN_KEY, token, ex=23 * 3600)
-                    except Exception as e:
-                        logger.debug(f"Redis set token error: {e}")
-                logger.info("Sandbox API token refreshed successfully.")
-                return token
-            elif response.status_code == 401:
-                logger.error(f"Sandbox Auth failed: 401 - {response.text}")
-                if settings.DEMO_MODE:
-                    return "DEMO_TOKEN"
-                raise HTTPException(status_code=502, detail="Sandbox authentication failed")
-            elif response.status_code == 403:
-                msg = response.text
-                try:
-                    msg = response.json().get("message", response.text)
-                except Exception:
-                    pass
-                if _is_credits_exhausted(msg):
+        if not api_key or not api_secret:
+            if settings.DEMO_MODE:
+                logger.warning("Sandbox API credentials not configured; using DEMO_TOKEN because DEMO_MODE=True")
+                return "DEMO_TOKEN"
+            raise HTTPException(status_code=500, detail="Sandbox API credentials not configured.")
+
+        async with httpx.AsyncClient(timeout=15) as client:
+            try:
+                auth_endpoint = getattr(settings, "SANDBOX_AUTH_ENDPOINT", "/authenticate")
+                response = await client.post(
+                    f"{ERI_API_BASE}{auth_endpoint}",
+                    headers={
+                        "x-api-key": api_key,
+                        "x-api-secret": api_secret,
+                        "x-api-version": "1.0.0",
+                        "accept": "application/json"
+                    }
+                )
+
+                if response.status_code == 200:
+                    data = response.json()
+                    token = data.get("access_token") or data.get("data", {}).get("access_token")
+                    if not token:
+                        raise HTTPException(status_code=500, detail="Sandbox Auth response missing access_token.")
+                    _cached_token = token
+                    _cached_token_expiry = time.time() + (23 * 3600)  # cache for 23h
+                    if r:
+                        try:
+                            r.set(REDIS_TOKEN_KEY, token, ex=23 * 3600)
+                        except Exception as e:
+                            logger.debug(f"Redis set token error: {e}")
+                    logger.info("Sandbox API token refreshed successfully.")
+                    return token
+                elif response.status_code == 401:
+                    logger.error(f"Sandbox Auth failed: 401 - {response.text}")
                     if settings.DEMO_MODE:
                         return "DEMO_TOKEN"
-                    raise HTTPException(status_code=503, detail="Sandbox credits exhausted")
+                    raise HTTPException(status_code=502, detail="Sandbox authentication failed")
+                elif response.status_code == 403:
+                    msg = response.text
+                    try:
+                        msg = response.json().get("message", response.text)
+                    except Exception:
+                        pass
+                    if _is_credits_exhausted(msg):
+                        if settings.DEMO_MODE:
+                            return "DEMO_TOKEN"
+                        raise HTTPException(status_code=503, detail="Sandbox credits exhausted")
+                    if settings.DEMO_MODE:
+                        return "DEMO_TOKEN"
+                    raise HTTPException(status_code=502, detail="Endpoint not enabled on this Sandbox plan")
+                else:
+                    logger.error(f"Sandbox Auth failed: {response.status_code} - {response.text}")
+                    if settings.DEMO_MODE:
+                        return "DEMO_TOKEN"
+                    raise HTTPException(status_code=502, detail=f"Sandbox Auth Failed: {response.status_code}")
+            except HTTPException:
+                raise
+            except httpx.RequestError as e:
+                logger.error(f"Sandbox Auth connection error: {e}")
                 if settings.DEMO_MODE:
                     return "DEMO_TOKEN"
-                raise HTTPException(status_code=502, detail="Endpoint not enabled on this Sandbox plan")
-            else:
-                logger.error(f"Sandbox Auth failed: {response.status_code} - {response.text}")
-                if settings.DEMO_MODE:
-                    return "DEMO_TOKEN"
-                raise HTTPException(status_code=502, detail=f"Sandbox Auth Failed: {response.status_code}")
-        except HTTPException:
-            raise
-        except httpx.RequestError as e:
-            logger.error(f"Sandbox Auth connection error: {e}")
-            if settings.DEMO_MODE:
-                return "DEMO_TOKEN"
-            raise HTTPException(status_code=503, detail="Could not connect to Sandbox API.")
+                raise HTTPException(status_code=503, detail="Could not connect to Sandbox API.")
 
 
 async def verify_pan_number(pan_number: str, name: str = "Unknown", dob: str = "01/01/1990") -> dict:
@@ -207,7 +235,7 @@ async def verify_pan_number(pan_number: str, name: str = "Unknown", dob: str = "
             except Exception:
                 data = {"message": response.text}
 
-            logger.info(f"PAN verify {pan_number}: HTTP {response.status_code}")
+            logger.info("PAN verify %s: HTTP %s", mask_pan(pan_number), response.status_code)
 
             if response.status_code == 200:
                 pan_data = data.get("data", {})
@@ -241,7 +269,7 @@ async def verify_pan_number(pan_number: str, name: str = "Unknown", dob: str = "
                 msg = data.get("message", "")
                 if _is_credits_exhausted(msg):
                     if settings.DEMO_MODE:
-                        logger.warning(f"Sandbox KYC credits exhausted. Simulating PAN verify for {pan_number}.")
+                        logger.warning("Sandbox KYC credits exhausted. Simulating PAN verify for %s.", mask_pan(pan_number))
                         return {
                             "status": "success", "verified": True, "pan": pan_number, "name": name,
                             "pan_status": "simulated",
@@ -1183,4 +1211,41 @@ def check_and_log_unverified_endpoints() -> list[str]:
             ", ".join(unverified)
         )
     return unverified
+
+
+async def fetch_refund_status(pan_number: str, assessment_year: str, ack_number: Optional[str] = None) -> dict:
+    """
+    Queries live CPC/ERI status when SANDBOX_STATUS_ENDPOINT is configured; otherwise returns
+    explicit provider_unavailable notice (never fabricating refund dates or payout references).
+    """
+    endpoint = settings.SANDBOX_STATUS_ENDPOINT
+    if not endpoint:
+        return {
+            "provider_available": False,
+            "source": "provider_unavailable",
+            "status": "Live CPC/ERI refund status endpoint is not configured",
+            "determined_amount": None,
+            "message": "Check official refund status directly at incometax.gov.in using PAN + Assessment Year or save a manual status update below.",
+        }
+
+    upstream = await check_upstream_filing_status(pan_number, assessment_year)
+    if upstream.get("exists"):
+        return {
+            "provider_available": True,
+            "source": "itd_eri",
+            "status": upstream.get("status", "SUBMITTED"),
+            "ack_number": upstream.get("ack_number") or ack_number,
+            "determined_amount": upstream.get("refund_amount"),
+            "filed_date": upstream.get("date"),
+            "message": "Status synchronized from configured ERI upstream provider.",
+        }
+
+    return {
+        "provider_available": True,
+        "source": "itd_eri",
+        "status": upstream.get("status", "NOT_FOUND"),
+        "ack_number": ack_number,
+        "determined_amount": None,
+        "message": "No processed refund record returned by upstream status endpoint yet.",
+    }
 

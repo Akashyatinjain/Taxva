@@ -28,17 +28,71 @@ export function FileDropzone({
   error?: string;
 }) {
   const [dragging, setDragging] = useState(false);
+  const [dropWarning, setDropWarning] = useState<string>('');
   const inputId = useId();
 
   const handleSelect = (incoming: FileList | null) => {
     if (!incoming || disabled) return;
+    setDropWarning('');
     const list = Array.from(incoming);
-    onFilesChange(multiple ? list.slice(0, maxFiles) : list.slice(0, 1));
+
+    const acceptedExts = accept
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter((s) => s.startsWith('.'));
+
+    const validIncoming: File[] = [];
+    const warnings: string[] = [];
+
+    for (const file of list) {
+      const lower = file.name.toLowerCase();
+      if (acceptedExts.length > 0 && !acceptedExts.some((ext) => lower.endsWith(ext))) {
+        warnings.push(`${file.name} skipped (unsupported file format).`);
+        continue;
+      }
+      if (file.size > maxBytesPerFile) {
+        warnings.push(`${file.name} exceeds ${Math.round(maxBytesPerFile / (1024 * 1024))} MB limit.`);
+        continue;
+      }
+      validIncoming.push(file);
+    }
+
+    if (!multiple) {
+      if (warnings.length) setDropWarning(warnings[0]);
+      onFilesChange(validIncoming.slice(0, 1));
+      return;
+    }
+
+    const merged = [...files];
+    for (const file of validIncoming) {
+      const dup = merged.some((existing) => existing.name === file.name && existing.size === file.size);
+      if (dup) {
+        warnings.push(`${file.name} is already selected.`);
+        continue;
+      }
+      if (merged.length >= maxFiles) {
+        warnings.push(`Maximum ${maxFiles} files can be queued together.`);
+        break;
+      }
+      merged.push(file);
+    }
+
+    if (warnings.length) {
+      setDropWarning(warnings.join(' '));
+    }
+    onFilesChange(merged);
   };
 
   const removeAt = (index: number) => {
     if (disabled) return;
+    setDropWarning('');
     onFilesChange(files.filter((_, i) => i !== index));
+  };
+
+  const clearAll = () => {
+    if (disabled) return;
+    setDropWarning('');
+    onFilesChange([]);
   };
 
   const formatBytes = (bytes: number) => {
@@ -79,12 +133,12 @@ export function FileDropzone({
           {formatLabel} · {sizeLabel}
         </p>
 
-        <div className="mt-5">
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
           <label
             htmlFor={inputId}
             className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-lg border border-[#E2E8F0] bg-white px-5 py-2.5 text-sm font-semibold text-[#092645] shadow-2xs transition-colors hover:bg-[#F5F7FA] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#092645]"
           >
-            {files.length > 0 ? 'Replace selected files' : 'Browse files'}
+            {files.length > 0 && multiple ? 'Add more files' : files.length > 0 ? 'Replace file' : 'Browse files'}
             <input
               id={inputId}
               type="file"
@@ -98,6 +152,16 @@ export function FileDropzone({
               }}
             />
           </label>
+          {files.length > 0 && (
+            <button
+              type="button"
+              onClick={clearAll}
+              disabled={disabled}
+              className="inline-flex min-h-[44px] cursor-pointer items-center rounded-lg border border-[#E2E8F0] bg-white px-4 py-2 text-xs font-semibold text-[#475569] hover:text-[#B91C1C]"
+            >
+              Clear selection
+            </button>
+          )}
         </div>
       </div>
 
@@ -134,10 +198,10 @@ export function FileDropzone({
         </ul>
       )}
 
-      {error && (
+      {(error || dropWarning) && (
         <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-3.5 text-sm text-[#991B1B]">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#B91C1C]" aria-hidden="true" />
-          <span>{error}</span>
+          <span>{error || dropWarning}</span>
         </div>
       )}
     </div>

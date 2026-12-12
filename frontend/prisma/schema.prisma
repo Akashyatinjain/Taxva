@@ -12,34 +12,82 @@ model User {
   email          String    @unique
   hashedPassword String    @map("hashed_password")
   fullName       String?   @map("full_name")
+  phone          String?   @db.VarChar(20)
+  role           String    @default("user") @db.VarChar(30)
+  authProvider   String    @default("email") @map("auth_provider") @db.VarChar(30)
+  emailVerified  Boolean   @default(false) @map("email_verified")
+  tokenVersion   Int       @default(1) @map("token_version")
   isActive       Boolean   @default(true) @map("is_active")
   createdAt      DateTime? @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime? @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  taxProfile      TaxProfile?
-  documents       Document[]
-  form16Import    Form16Import?
-  taxComputations TaxComputation[]
-  filings         Filing[]
-  payments        Payment[]
-  apiUsageLogs    ApiUsageLog[]
+  taxProfile       TaxProfile?
+  documents        Document[]
+  form16Import     Form16Import?
+  taxComputations  TaxComputation[]
+  filings          Filing[]
+  payments         Payment[]
+  apiUsageLogs     ApiUsageLog[]
+  panVerifications PanVerification[]
+  bankAccounts     BankAccount[]
+  aisRecords       AisRecord[]
+  refundRecords    RefundRecord[]
+  chatSessions     ChatSession[]
+  auditLogs        AuditLog[]
 
   @@index([email], map: "ix_users_email")
   @@map("users")
 }
 
 model TaxProfile {
-  id               Int       @id @default(autoincrement())
-  userId           Int?      @unique @map("user_id")
-  grossSalary      Float?    @default(0) @map("gross_salary") @db.DoublePrecision
-  deductions80c    Float?    @default(0) @map("deductions_80c") @db.DoublePrecision
-  tdsDeducted      Float?    @default(0) @map("tds_deducted") @db.DoublePrecision
-  homeLoanInterest Float?    @default(0) @map("home_loan_interest") @db.DoublePrecision
-  capitalGains     Float?    @default(0) @map("capital_gains") @db.DoublePrecision
-  otherIncome      Float?    @default(0) @map("other_income") @db.DoublePrecision
-  employerName     String?   @map("employer_name")
-  pan              String?
-  updatedAt        DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                    Int       @id @default(autoincrement())
+  userId                Int?      @unique @map("user_id")
+  assessmentYear        String    @default("2026-27") @map("assessment_year") @db.VarChar(10)
+  grossSalary           Float?    @default(0) @map("gross_salary") @db.DoublePrecision
+  deductions80c         Float?    @default(0) @map("deductions_80c") @db.DoublePrecision
+  tdsDeducted           Float?    @default(0) @map("tds_deducted") @db.DoublePrecision
+  homeLoanInterest      Float?    @default(0) @map("home_loan_interest") @db.DoublePrecision
+  capitalGains          Float?    @default(0) @map("capital_gains") @db.DoublePrecision
+  otherIncome           Float?    @default(0) @map("other_income") @db.DoublePrecision
+  interestIncome        Float?    @default(0) @map("interest_income") @db.DoublePrecision
+  dividendIncome        Float?    @default(0) @map("dividend_income") @db.DoublePrecision
+  housePropertyIncome   Float?    @default(0) @map("house_property_income") @db.DoublePrecision
+  businessIncome        Float?    @default(0) @map("business_income") @db.DoublePrecision
+  shortTermCapitalGains Float?    @default(0) @map("short_term_capital_gains") @db.DoublePrecision
+  longTermCapitalGains  Float?    @default(0) @map("long_term_capital_gains") @db.DoublePrecision
+  salaryExemptions      Float?    @default(0) @map("salary_exemptions") @db.DoublePrecision
+  professionalTax       Float?    @default(0) @map("professional_tax") @db.DoublePrecision
+  deductions80d         Float?    @default(0) @map("deductions_80d") @db.DoublePrecision
+  nps80ccd1b            Float?    @default(0) @map("nps_80ccd1b") @db.DoublePrecision
+  employerNps80ccd2     Float?    @default(0) @map("employer_nps_80ccd2") @db.DoublePrecision
+  donations80g          Float?    @default(0) @map("donations_80g") @db.DoublePrecision
+  interest80tta         Float?    @default(0) @map("interest_80tta") @db.DoublePrecision
+  tcsPaid               Float?    @default(0) @map("tcs_paid") @db.DoublePrecision
+  advanceTaxPaid        Float?    @default(0) @map("advance_tax_paid") @db.DoublePrecision
+  selfAssessmentTax     Float?    @default(0) @map("self_assessment_tax") @db.DoublePrecision
+  employerName          String?   @map("employer_name")
+  pan                   String?
+  panVerified           Boolean   @default(false) @map("pan_verified")
+  panVerificationStatus String    @default("not_verified") @map("pan_verification_status") @db.VarChar(40)
+  panVerifiedAt         DateTime? @map("pan_verified_at") @db.Timestamptz(6)
+  panVerificationSource String?   @map("pan_verification_source") @db.VarChar(50)
+  dob                   String?   @db.VarChar(20)
+  ageGroup              String    @default("below60") @map("age_group") @db.VarChar(20)
+  taxpayerCategory      String    @default("individual") @map("taxpayer_category") @db.VarChar(30)
+  residentialStatus     String    @default("resident") @map("residential_status") @db.VarChar(30)
+  phone                 String?   @db.VarChar(20)
+  address               String?   @db.Text
+  city                  String?   @db.VarChar(100)
+  stateCode             String?   @map("state_code") @db.VarChar(10)
+  pincode               String?   @db.VarChar(10)
+  selectedRegime        String?   @map("selected_regime") @db.VarChar(10)
+  itrType               String    @default("ITR-1") @map("itr_type") @db.VarChar(10)
+  reviewConfirmed       Boolean   @default(false) @map("review_confirmed")
+  reviewConfirmedAt     DateTime? @map("review_confirmed_at") @db.Timestamptz(6)
+  dataVersion           Int       @default(1) @map("data_version")
+  extraIncomeJson       String?   @map("extra_income_json") @db.Text
+  extraDeductionsJson   String?   @map("extra_deductions_json") @db.Text
+  updatedAt             DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -47,16 +95,31 @@ model TaxProfile {
 }
 
 model Document {
-  id            Int       @id @default(autoincrement())
-  userId        Int?      @map("user_id")
-  filename      String?
-  documentType  String?   @map("document_type")
-  grossSalary   Float?    @default(0) @map("gross_salary") @db.DoublePrecision
-  deductions80c Float?    @default(0) @map("deductions_80c") @db.DoublePrecision
-  tdsDeducted   Float?    @default(0) @map("tds_deducted") @db.DoublePrecision
-  employerName  String?   @map("employer_name")
-  pan           String?
-  uploadedAt    DateTime? @default(now()) @map("uploaded_at") @db.Timestamptz(6)
+  id                 Int       @id @default(autoincrement())
+  userId             Int?      @map("user_id")
+  filename           String?
+  documentType       String?   @map("document_type")
+  assessmentYear     String?   @map("assessment_year") @db.VarChar(10)
+  status             String    @default("extracted") @db.VarChar(30)
+  fileHash           String?   @map("file_hash") @db.VarChar(64)
+  storagePath        String?   @map("storage_path") @db.VarChar(500)
+  fileSize           Int?      @default(0) @map("file_size")
+  grossSalary        Float?    @default(0) @map("gross_salary") @db.DoublePrecision
+  deductions80c      Float?    @default(0) @map("deductions_80c") @db.DoublePrecision
+  tdsDeducted        Float?    @default(0) @map("tds_deducted") @db.DoublePrecision
+  salaryExemptions   Float?    @default(0) @map("salary_exemptions") @db.DoublePrecision
+  professionalTax    Float?    @default(0) @map("professional_tax") @db.DoublePrecision
+  deductions80d      Float?    @default(0) @map("deductions_80d") @db.DoublePrecision
+  employerName       String?   @map("employer_name")
+  employerTan        String?   @map("employer_tan") @db.VarChar(20)
+  financialYear      String?   @map("financial_year") @db.VarChar(12)
+  pan                String?
+  confidenceScore    Float?    @default(0) @map("confidence_score") @db.DoublePrecision
+  extractedJson      String?   @map("extracted_json") @db.Text
+  validationWarnings String?   @map("validation_warnings") @db.Text
+  errorMessage       String?   @map("error_message") @db.Text
+  isEncrypted        Boolean   @default(false) @map("is_encrypted")
+  uploadedAt         DateTime? @default(now()) @map("uploaded_at") @db.Timestamptz(6)
 
   user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -87,8 +150,12 @@ model TaxComputation {
   newCess           Float?    @default(0) @map("new_cess") @db.DoublePrecision
   newTotalTax       Float?    @default(0) @map("new_total_tax") @db.DoublePrecision
   recommendedRegime String?   @default("new") @map("recommended_regime")
+  selectedRegime    String?   @map("selected_regime") @db.VarChar(10)
   taxSavings        Float?    @default(0) @map("tax_savings") @db.DoublePrecision
   refundDue         Float?    @default(0) @map("refund_due") @db.DoublePrecision
+  profileVersion    Int       @default(1) @map("profile_version")
+  isStale           Boolean   @default(false) @map("is_stale")
+  ruleVersion       String    @default("ITD-AY-ENGINE-v2") @map("rule_version") @db.VarChar(40)
   oldRegimeDetails  String?   @map("old_regime_details") @db.Text
   newRegimeDetails  String?   @map("new_regime_details") @db.Text
   createdAt         DateTime? @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -104,10 +171,23 @@ model Filing {
   id               Int       @id @default(autoincrement())
   userId           Int       @map("user_id")
   taxComputationId Int?      @map("tax_computation_id")
+  paymentId        Int?      @map("payment_id")
   assessmentYear   String    @map("assessment_year")
   status           String    @default("draft")
+  itrType          String    @default("ITR-1") @map("itr_type") @db.VarChar(10)
+  selectedRegime   String?   @map("selected_regime") @db.VarChar(10)
+  filingType       String    @default("original") @map("filing_type") @db.VarChar(20)
+  simulated        Boolean   @default(false)
   ackNumber        String?   @map("ack_number")
+  userReportedAck  String?   @map("user_reported_ack") @db.VarChar(100)
+  userReportedDate String?   @map("user_reported_date") @db.VarChar(30)
   submittedAt      DateTime? @map("submitted_at") @db.Timestamptz(6)
+  everifiedAt      DateTime? @map("everified_at") @db.Timestamptz(6)
+  everifyMode      String?   @map("everify_mode") @db.VarChar(40)
+  bankAccountId    Int?      @map("bank_account_id")
+  refundStatus     String?   @map("refund_status") @db.VarChar(50)
+  refundAmount     Float?    @map("refund_amount") @db.DoublePrecision
+  refundUpdatedAt  DateTime? @map("refund_updated_at") @db.Timestamptz(6)
   failureReason    String?   @map("failure_reason") @db.Text
   itrJsonData      String?   @map("itr_json_data") @db.Text
   createdAt        DateTime? @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -115,6 +195,7 @@ model Filing {
 
   user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   taxComputation TaxComputation? @relation(fields: [taxComputationId], references: [id], onDelete: SetNull)
+  payment        Payment?        @relation(fields: [paymentId], references: [id], onDelete: SetNull)
 
   @@unique([userId, assessmentYear], map: "uq_filing_user_ay")
   @@index([ackNumber], map: "ix_filings_ack_number")
@@ -125,21 +206,32 @@ model Payment {
   id               Int       @id @default(autoincrement())
   userId           Int?      @map("user_id")
   txnid            String    @unique @db.VarChar(100)
+  idempotencyKey   String?   @map("idempotency_key") @db.VarChar(100)
   amount           Float     @db.DoublePrecision
+  currency         String    @default("INR") @db.VarChar(10)
+  baseAmount       Float?    @map("base_amount") @db.DoublePrecision
+  discountAmount   Float?    @map("discount_amount") @db.DoublePrecision
+  gstAmount        Float?    @map("gst_amount") @db.DoublePrecision
   productinfo      String    @db.VarChar(255)
   status           String?   @default("pending") @db.VarChar(50)
+  receiptNumber    String?   @map("receipt_number") @db.VarChar(60)
   payuMihpayid     String?   @map("payu_mihpayid") @db.VarChar(100)
   payuMode         String?   @map("payu_mode") @db.VarChar(50)
   payuBankRefNum   String?   @map("payu_bank_ref_num") @db.VarChar(100)
   payuErrorMessage String?   @map("payu_error_message") @db.Text
+  s2sVerifiedAt    DateTime? @map("s2s_verified_at") @db.Timestamptz(6)
+  refundStatus     String?   @map("refund_status") @db.VarChar(30)
   createdAt        DateTime? @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user  User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
-  order PaymentOrder?
+  user    User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  order   PaymentOrder?
+  filings Filing[]
 
   @@index([status], map: "ix_payments_status")
   @@index([txnid], map: "ix_payments_txnid")
+  @@index([idempotencyKey], map: "ix_payments_idempotency_key")
+  @@index([payuMihpayid], map: "ix_payments_payu_mihpayid")
   @@map("payments")
 }
 
@@ -166,4 +258,128 @@ model ApiUsageLog {
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@map("api_usage_logs")
+}
+
+model PanVerification {
+  id              Int       @id @default(autoincrement())
+  userId          Int       @map("user_id")
+  pan             String    @db.VarChar(10)
+  fullName        String?   @map("full_name") @db.VarChar(150)
+  dob             String?   @db.VarChar(20)
+  assessmentYear  String    @map("assessment_year") @db.VarChar(10)
+  status          String    @default("format_validated") @db.VarChar(40)
+  providerUsed    String?   @map("provider_used") @db.VarChar(60)
+  responseSummary String?   @map("response_summary") @db.Text
+  errorMessage    String?   @map("error_message") @db.Text
+  createdAt       DateTime? @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "ix_pan_verifications_user_id")
+  @@index([pan], map: "ix_pan_verifications_pan")
+  @@map("pan_verifications")
+}
+
+model BankAccount {
+  id                Int       @id @default(autoincrement())
+  userId            Int       @map("user_id")
+  bankName          String    @map("bank_name") @db.VarChar(120)
+  ifscCode          String    @map("ifsc_code") @db.VarChar(15)
+  accountLast4      String    @map("account_last4") @db.VarChar(8)
+  accountType       String    @default("savings") @map("account_type") @db.VarChar(20)
+  accountHolderName String?   @map("account_holder_name") @db.VarChar(150)
+  isPrimary         Boolean   @default(true) @map("is_primary")
+  createdAt         DateTime? @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "ix_bank_accounts_user_id")
+  @@map("bank_accounts")
+}
+
+model AisRecord {
+  id                   Int       @id @default(autoincrement())
+  userId               Int       @map("user_id")
+  assessmentYear       String    @map("assessment_year") @db.VarChar(10)
+  sourceType           String    @map("source_type") @db.VarChar(30)
+  category             String    @db.VarChar(40)
+  description          String    @db.VarChar(255)
+  sourceName           String?   @map("source_name") @db.VarChar(200)
+  reportedAmount       Float     @default(0) @map("reported_amount") @db.DoublePrecision
+  processedAmount      Float     @default(0) @map("processed_amount") @db.DoublePrecision
+  tdsAmount            Float     @default(0) @map("tds_amount") @db.DoublePrecision
+  transactionDate      String?   @map("transaction_date") @db.VarChar(30)
+  reconciliationStatus String    @default("unreviewed") @map("reconciliation_status") @db.VarChar(40)
+  rawJson              String?   @map("raw_json") @db.Text
+  createdAt            DateTime? @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "ix_ais_records_user_id")
+  @@index([assessmentYear], map: "ix_ais_records_ay")
+  @@map("ais_records")
+}
+
+model RefundRecord {
+  id               Int       @id @default(autoincrement())
+  userId           Int       @map("user_id")
+  assessmentYear   String    @map("assessment_year") @db.VarChar(10)
+  ackNumber        String?   @map("ack_number") @db.VarChar(100)
+  status           String    @db.VarChar(60)
+  determinedAmount Float?    @map("determined_amount") @db.DoublePrecision
+  source           String    @db.VarChar(40)
+  notes            String?   @db.Text
+  checkedAt        DateTime? @default(now()) @map("checked_at") @db.Timestamptz(6)
+  createdAt        DateTime? @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId], map: "ix_refund_records_user_id")
+  @@index([assessmentYear], map: "ix_refund_records_ay")
+  @@map("refund_records")
+}
+
+model ChatSession {
+  id             Int       @id @default(autoincrement())
+  userId         Int       @map("user_id")
+  title          String    @default("Tax Consultation") @db.VarChar(160)
+  assessmentYear String    @default("2026-27") @map("assessment_year") @db.VarChar(10)
+  createdAt      DateTime? @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime? @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages ChatMessage[]
+
+  @@index([userId], map: "ix_chat_sessions_user_id")
+  @@map("chat_sessions")
+}
+
+model ChatMessage {
+  id        Int       @id @default(autoincrement())
+  sessionId Int       @map("session_id")
+  role      String    @db.VarChar(20)
+  content   String    @db.Text
+  toolUsed  String?   @map("tool_used") @db.VarChar(80)
+  createdAt DateTime? @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId], map: "ix_chat_messages_session_id")
+  @@map("chat_messages")
+}
+
+model AuditLog {
+  id        Int       @id @default(autoincrement())
+  userId    Int?      @map("user_id")
+  action    String    @db.VarChar(80)
+  resource  String?   @db.VarChar(80)
+  detail    String?   @db.Text
+  ipAddress String?   @map("ip_address") @db.VarChar(64)
+  createdAt DateTime? @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId], map: "ix_audit_logs_user_id")
+  @@index([action], map: "ix_audit_logs_action")
+  @@map("audit_logs")
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   Activity,
@@ -14,21 +14,50 @@ import {
   ShieldCheck,
   Zap,
 } from 'lucide-react';
-import { CURRENT_ASSESSMENT_YEAR } from '@/lib/assessmentYear';
+import { formatAssessmentYearLabel, useSelectedAssessmentYear } from '@/lib/assessmentYear';
+import { clearDraftStorage, extractApiError, getApiBaseUrl, getAuthToken } from '@/lib/auth-client';
 import { fetchFilingStatus } from '@/lib/filing-status';
 import { ITR_FILING_STEPS } from '@/lib/filing-steps';
 import { useStorageItem } from '@/lib/format';
-import { Alert, Badge, Button, Card, Input, PageHeader, Skeleton, Stepper, Toast, type ToastMessage } from '@/components/ui';
+import { notifyWorkflowUpdated, useWorkflowState } from '@/lib/workflow';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  FormField,
+  Input,
+  PageHeader,
+  Skeleton,
+  Stepper,
+  Toast,
+  type ToastMessage,
+} from '@/components/ui';
 
 interface AckDetails {
   ack_number: string;
   date: string;
   form: string;
   status: string;
+  user_reported?: boolean;
+}
+
+interface PreflightResult {
+  ready: boolean;
+  recommended_itr_form: string;
+  assessment_year: string;
+  selected_regime?: string | null;
+  blockers: string[];
+  warnings: string[];
+  checks: Array<{ label: string; passed: boolean; detail?: string }>;
 }
 
 export default function ExportPage() {
+  const [selectedAy] = useSelectedAssessmentYear();
+  const { workflow, refresh: refreshWorkflow } = useWorkflowState(selectedAy);
+
   const [downloadStatus, setDownloadStatus] = useState<'idle' | 'downloading' | 'done'>('idle');
+  const [pdfDownloading, setPdfDownloading] = useState<string | null>(null);
   const [efileStatus, setEfileStatus] = useState<
     'checking' | 'unavailable' | 'idle' | 'submitting' | 'everify_pending' | 'verified'
   >('checking');
@@ -40,9 +69,19 @@ export default function ExportPage() {
   const [errorMessage, setErrorMessage] = useState('');
   const [filingSimulated, setFilingSimulated] = useState<boolean | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [preflight, setPreflight] = useState<PreflightResult | null>(null);
+  const [manualAckInput, setManualAckInput] = useState('');
+  const [manualAckDate, setManualAckDate] = useState('');
+  const [savingManualAck, setSavingManualAck] = useState(false);
+  const toastSeqRef = useRef(0);
+  const nextToastId = () => {
+    toastSeqRef.current += 1;
+    return String(toastSeqRef.current);
+  };
 
   const storedSimFlag = useStorageItem('is_simulated_filing') === 'true';
-  const pan = useStorageItem('verified_pan');
+  const storedPan = useStorageItem('verified_pan');
+  const pan = workflow?.pan || storedPan;
   const name = useStorageItem('verified_name', 'Taxpayer') || 'Taxpayer';
   const isSimulated = filingSimulated ?? storedSimFlag;
 
@@ -50,12 +89,12 @@ export default function ExportPage() {
   const [paymentCheckFailed, setPaymentCheckFailed] = useState(false);
 
   useEffect(() => {
-    const token = localStorage.getItem('access_token') || localStorage.getItem('token');
+    const token = getAuthToken();
     if (!token) return;
 
     const controller = new AbortController();
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-    fetch(`${apiUrl}/api/payment/filing-access?assessment_year=${encodeURIComponent(CURRENT_ASSESSMENT_YEAR)}`, {
+    const apiUrl = getApiBaseUrl();
+    fetch(`${apiUrl}/api/payment/filing-access?assessment_year=${encodeURIComponent(selectedAy)}`, {
       headers: { Authorization: `Bearer ${token}` },
       signal: controller.signal,
     })
@@ -70,12 +109,23 @@ export default function ExportPage() {
         if (!controller.signal.aborted) setPaymentCheckFailed(true);
       });
 
+    fetch(`${apiUrl}/api/itr/preflight?assessment_year=${encodeURIComponent(selectedAy)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+      cache: 'no-store',
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((pf) => {
+        if (!controller.signal.aborted && pf) setPreflight(pf);
+      })
+      .catch(() => {});
+
     return () => controller.abort();
-  }, []);
+  }, [selectedAy, statusCheck]);
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchFilingStatus(controller.signal)
+    fetchFilingStatus(controller.signal, selectedAy)
       .then((filing) => {
         if (controller.signal.aborted) return;
         if (filing.status === 'submitting') {
@@ -93,9 +143,12 @@ export default function ExportPage() {
           setAckDetails({
             ack_number: filing.acknowledgement_number,
             date: filing.date_of_filing || 'Unavailable',
-            form: 'ITR-1 (Sahaj)',
+            form: preflight?.recommended_itr_form || workflow?.recommended_itr_form || 'ITR-1',
+            user_reported: Boolean(filing.user_reported_ack),
             status: filing.simulated
               ? 'Demo filing'
+              : filing.user_reported_ack
+              ? 'User-Reported ACK (Pending Portal Verification)'
               : filing.status === 'verified'
               ? 'Filed & e-Verified'
               : 'e-Verification Pending',
@@ -107,15 +160,15 @@ export default function ExportPage() {
         if (!controller.signal.aborted) setEfileStatus('unavailable');
       });
     return () => controller.abort();
-  }, [statusCheck]);
+  }, [statusCheck, selectedAy, preflight?.recommended_itr_form, workflow?.recommended_itr_form]);
 
   const handleDirectEfile = async () => {
     setEfileStatus('submitting');
     setErrorMessage('');
 
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+      const token = getAuthToken();
+      const API_URL = getApiBaseUrl();
 
       const res = await fetch(`${API_URL}/api/itr/submit`, {
         method: 'POST',
@@ -124,20 +177,22 @@ export default function ExportPage() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          assessment_year: CURRENT_ASSESSMENT_YEAR,
+          assessment_year: selectedAy,
           bank_account_id: 'PRIMARY_REFUND_ACC',
         }),
       });
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setErrorMessage(data.detail || 'ITR submission failed. Check your return and retry.');
+        setErrorMessage(extractApiError(data, res.status, 'ITR submission failed. Check your return and retry.'));
         setEfileStatus('idle');
         return;
       }
 
       setEfileStatus('checking');
       setStatusCheck((previous) => previous + 1);
+      notifyWorkflowUpdated();
+      refreshWorkflow();
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : 'Network error during submission. Please retry.');
       setEfileStatus('checking');
@@ -155,8 +210,8 @@ export default function ExportPage() {
     setErrorMessage('');
 
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+      const token = getAuthToken();
+      const API_URL = getApiBaseUrl();
 
       const res = await fetch(`${API_URL}/api/itr/everify`, {
         method: 'POST',
@@ -168,19 +223,20 @@ export default function ExportPage() {
           otp: everifyOtp.trim(),
           acknowledgement_number: ackDetails?.ack_number,
           pan_number: pan || undefined,
-          assessment_year: CURRENT_ASSESSMENT_YEAR,
+          assessment_year: selectedAy,
         }),
       });
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.filing_status !== 'verified') {
-        setErrorMessage(data.detail || 'e-Verification failed. Verify the OTP and retry.');
+        setErrorMessage(extractApiError(data, res.status, 'e-Verification failed. Verify the OTP and retry.'));
         setIsEverifying(false);
         return;
       }
 
       setEfileStatus('checking');
       setStatusCheck((previous) => previous + 1);
+      notifyWorkflowUpdated();
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : 'Network error during e-verification.');
     } finally {
@@ -191,9 +247,8 @@ export default function ExportPage() {
   const handleResendEverifyOtp = async () => {
     setErrorMessage('');
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-      const res = await fetch(`${API_URL}/api/itr/generate-otp`, {
+      const token = getAuthToken();
+      const res = await fetch(`${getApiBaseUrl()}/api/itr/generate-otp`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -203,10 +258,10 @@ export default function ExportPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setErrorMessage(data.detail || 'Failed to resend Aadhaar OTP.');
+        setErrorMessage(extractApiError(data, res.status, 'Failed to resend Aadhaar OTP.'));
       } else {
         setToast({
-          id: String(Date.now()),
+          id: nextToastId(),
           type: 'success',
           message: 'Aadhaar OTP requested for your registered mobile number.',
         });
@@ -216,43 +271,128 @@ export default function ExportPage() {
     }
   };
 
+  const handleDownloadPdf = async (reportType: 'computation' | 'summary' | 'preparation') => {
+    setPdfDownloading(reportType);
+    setErrorMessage('');
+    try {
+      const token = getAuthToken();
+      if (!token) throw new Error('Sign in to download PDF reports.');
+      const res = await fetch(
+        `${getApiBaseUrl()}/api/profile/export-pdf?assessment_year=${encodeURIComponent(selectedAy)}&report_type=${reportType}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        throw new Error(extractApiError(err, res.status, 'Could not generate PDF report.'));
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `TAXVA_${reportType}_AY${selectedAy}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setToast({
+        id: nextToastId(),
+        type: 'success',
+        message: `${reportType} PDF report downloaded.`,
+      });
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to download PDF report.');
+    } finally {
+      setPdfDownloading(null);
+    }
+  };
+
   const handleDownload = async () => {
     setDownloadStatus('downloading');
     setErrorMessage('');
     try {
-      const token = localStorage.getItem('access_token') || localStorage.getItem('token');
-      const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+      const token = getAuthToken();
+      const API_URL = getApiBaseUrl();
 
-      const res = await fetch(`${API_URL}/api/profile/export-json?assessment_year=${CURRENT_ASSESSMENT_YEAR}`, {
+      const res = await fetch(`${API_URL}/api/profile/export-json?assessment_year=${encodeURIComponent(selectedAy)}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setDownloadStatus('idle');
-        setErrorMessage(data.detail || 'Failed to export the draft JSON. Check your PAN and regime computation.');
+        setErrorMessage(extractApiError(data, res.status, 'Failed to export draft JSON. Check preflight checklist.'));
         return;
       }
 
       const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(data, null, 2));
       const downloadAnchorNode = document.createElement('a');
       downloadAnchorNode.setAttribute('href', dataStr);
-      downloadAnchorNode.setAttribute('download', `ITR-1_AY${CURRENT_ASSESSMENT_YEAR}_${pan || 'TAX'}.json`);
+      downloadAnchorNode.setAttribute('download', `ITR-1_AY${selectedAy}_${pan || 'TAX'}.json`);
       document.body.appendChild(downloadAnchorNode);
       downloadAnchorNode.click();
       downloadAnchorNode.remove();
 
       setDownloadStatus('done');
+      notifyWorkflowUpdated();
       setToast({
-        id: String(Date.now()),
+        id: nextToastId(),
         type: 'success',
         message: 'ITR-1 draft JSON downloaded.',
       });
-    } catch (e) {
-      console.error(e);
+    } catch {
       setDownloadStatus('idle');
       setErrorMessage('Upload and review your Form 16 data first before exporting JSON.');
     }
+  };
+
+  const handleSaveManualAck = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!manualAckInput.trim()) return;
+    setSavingManualAck(true);
+    setErrorMessage('');
+    try {
+      const token = getAuthToken();
+      const res = await fetch(`${getApiBaseUrl()}/api/itr/manual-ack`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          assessment_year: selectedAy,
+          acknowledgement_number: manualAckInput.trim(),
+          filed_date: manualAckDate.trim() || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(extractApiError(data, res.status, 'Could not record acknowledgement number.'));
+      }
+      setManualAckInput('');
+      setStatusCheck((p) => p + 1);
+      notifyWorkflowUpdated();
+      setToast({
+        id: nextToastId(),
+        type: 'success',
+        message: 'User-reported Income Tax Portal acknowledgement saved.',
+      });
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to save acknowledgement number.');
+    } finally {
+      setSavingManualAck(false);
+    }
+  };
+
+  const handleFileAnother = async () => {
+    const token = getAuthToken();
+    if (token) {
+      await fetch(`${getApiBaseUrl()}/api/profile/reset-draft`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {});
+    }
+    clearDraftStorage();
+    notifyWorkflowUpdated();
   };
 
   return (
@@ -265,17 +405,93 @@ export default function ExportPage() {
           { label: 'Checkout', href: '/select-plan' },
           { label: 'File & Export' },
         ]}
-        title="Filing options & acknowledgement"
-        subtitle={`Submit your return, download draft ITR-1 JSON, or complete statutory e-verification for AY ${CURRENT_ASSESSMENT_YEAR}.`}
+        title="Filing options & exports"
+        subtitle={`Run preflight checks, export PDF computations / ITR-1 JSON, or submit for ${formatAssessmentYearLabel(selectedAy)}.`}
       />
+
+      {/* Pre-Filing Validation Checklist */}
+      {preflight && (
+        <Card className="p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
+            <div>
+              <h2 className="font-heading text-base font-bold text-[#092645]">Pre-Filing Validation Checklist</h2>
+              <p className="text-xs text-[#64748B]">
+                Recommended form: <strong>{preflight.recommended_itr_form}</strong> · Selected regime:{' '}
+                <strong>{(preflight.selected_regime || 'unselected').toUpperCase()}</strong>
+              </p>
+            </div>
+            <Badge variant={preflight.ready ? 'success' : 'warning'}>
+              {preflight.ready ? 'Ready for Filing & Export' : `${preflight.blockers.length} Blocker(s)`}
+            </Badge>
+          </div>
+          {preflight.checks?.length > 0 && (
+            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {preflight.checks.map((chk) => (
+                <div
+                  key={chk.label}
+                  className={`flex items-start gap-2 rounded-lg border p-2.5 text-xs ${
+                    chk.passed
+                      ? 'border-[#BBF7D0] bg-[#ECFDF5] text-[#14532D]'
+                      : 'border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]'
+                  }`}
+                >
+                  <Check className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${chk.passed ? 'text-[#15803D]' : 'text-[#D97706]'}`} />
+                  <div>
+                    <p className="font-semibold">{chk.label}</p>
+                    {chk.detail && <p className="opacity-85">{chk.detail}</p>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* Printable Computation & Summary PDF Reports */}
+      <Card className="p-5">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <h2 className="font-heading text-base font-bold text-[#092645]">Tax Computation &amp; Summary Reports (PDF)</h2>
+            <p className="text-xs text-[#64748B]">
+              Generate official PDF breakdowns from your active draft for offline records or CA review.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                { id: 'computation', label: 'Tax Computation PDF' },
+                { id: 'summary', label: 'Income Summary PDF' },
+                { id: 'preparation', label: 'Return Preparation Report' },
+              ] as const
+            ).map((btn) => (
+              <Button
+                key={btn.id}
+                variant="secondary"
+                size="sm"
+                loading={pdfDownloading === btn.id}
+                onClick={() => void handleDownloadPdf(btn.id)}
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{btn.label}</span>
+              </Button>
+            ))}
+          </div>
+        </div>
+      </Card>
 
       {paymentSuccessTxnid && (
         <Alert
           variant="success"
-          title="Payment confirmed via PayU"
+          title="Live payment confirmed via PayU"
           action={<Badge variant="success">Paid · {paymentSuccessTxnid}</Badge>}
         >
-          Your filing plan payment is verified for AY {CURRENT_ASSESSMENT_YEAR}. Choose a filing or export option below.
+          Your live filing plan payment is verified for AY {selectedAy}. Choose direct submission or ITR-1 JSON download below.
+        </Alert>
+      )}
+
+      {!paymentSuccessTxnid && workflow?.test_payment_txnid && (
+        <Alert variant="warning" title="Test-mode PayU payment detected">
+          Transaction <strong>{workflow.test_payment_txnid}</strong> ran in PayU sandbox test mode. Sandbox test payments do not unlock live ITD JSON export or ERI submission — complete live PayU checkout on Select Plan or verify credentials for live mode.
         </Alert>
       )}
 
@@ -440,7 +656,7 @@ export default function ExportPage() {
             </div>
             <div>
               <dt className="text-xs text-[#64748B]">Assessment Year</dt>
-              <dd className="mt-0.5 font-bold text-[#092645]">{CURRENT_ASSESSMENT_YEAR}</dd>
+              <dd className="mt-0.5 font-bold text-[#092645]">{selectedAy}</dd>
             </div>
             <div>
               <dt className="text-xs text-[#64748B]">Status</dt>
@@ -476,13 +692,7 @@ export default function ExportPage() {
               )}
               <Link
                 href="/verify-pan"
-                onClick={() => {
-                  localStorage.removeItem('verified_pan');
-                  localStorage.removeItem('verified_name');
-                  localStorage.removeItem('parsedTaxData');
-                  localStorage.removeItem('itr_filed');
-                  localStorage.removeItem('ack_number');
-                }}
+                onClick={() => void handleFileAnother()}
                 className="btn-secondary"
               >
                 + File Another Return
@@ -515,7 +725,7 @@ export default function ExportPage() {
               <div>
                 <h2 className="font-heading text-lg font-bold text-[#092645]">Filing payment required</h2>
                 <p className="mt-1 text-sm text-[#475569]">
-                  Complete verified PayU checkout for AY {CURRENT_ASSESSMENT_YEAR} before submitting your return or exporting ITR-1 JSON.
+                  Complete verified live PayU checkout for AY {selectedAy} before submitting your return or exporting ITR-1 JSON.
                 </p>
               </div>
               <Link href="/select-plan" className="btn-primary shrink-0">
@@ -591,6 +801,63 @@ export default function ExportPage() {
           </Card>
         </div>
       )}
+
+      {/* Manual Income Tax Portal Submission Tracker */}
+      <Card className="p-6">
+        <div className="flex flex-col justify-between gap-4 border-b border-[#E2E8F0] pb-4 sm:flex-row sm:items-center">
+          <div>
+            <h2 className="font-heading text-base font-bold text-[#092645]">
+              Manual Filing via Official Income Tax Portal (Offline Fallback)
+            </h2>
+            <p className="mt-1 text-xs text-[#475569]">
+              Prefer to file directly at{' '}
+              <a
+                href="https://eportal.incometax.gov.in"
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold text-[#092645] underline"
+              >
+                eportal.incometax.gov.in
+              </a>
+              ? Record your actual ITD acknowledgement number below (tagged clearly as user-reported).
+            </p>
+          </div>
+          <a
+            href="https://eportal.incometax.gov.in"
+            target="_blank"
+            rel="noreferrer"
+            className="btn-secondary shrink-0 text-xs"
+          >
+            <span>Open e-Filing Portal</span>
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </a>
+        </div>
+
+        <form onSubmit={handleSaveManualAck} className="mt-4 grid gap-3 sm:grid-cols-3 sm:items-end">
+          <FormField label="ITD Acknowledgement Number" htmlFor="manual-ack">
+            <Input
+              id="manual-ack"
+              type="text"
+              value={manualAckInput}
+              onChange={(e) => setManualAckInput(e.target.value.toUpperCase())}
+              placeholder="e.g. 948571230456789"
+              required
+            />
+          </FormField>
+          <FormField label="Date Filed (Optional)" htmlFor="manual-ack-date">
+            <Input
+              id="manual-ack-date"
+              type="text"
+              value={manualAckDate}
+              onChange={(e) => setManualAckDate(e.target.value)}
+              placeholder="YYYY-MM-DD"
+            />
+          </FormField>
+          <Button type="submit" variant="navy" loading={savingManualAck}>
+            Record Acknowledgement
+          </Button>
+        </form>
+      </Card>
 
       <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>

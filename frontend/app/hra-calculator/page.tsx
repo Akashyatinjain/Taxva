@@ -3,18 +3,19 @@
 import React, { useState } from 'react';
 import { PublicFooter } from '@/components/PublicFooter';
 import { PublicHeader } from '@/components/PublicHeader';
-import { Badge, Card, FormField, Input } from '@/components/ui';
+import { Alert, Badge, Button, Card, FormField, Input } from '@/components/ui';
 import { formatINR } from '@/lib/format';
 
 export default function HRACalculator() {
   const [basic, setBasic] = useState<number | ''>('');
+  const [da, setDa] = useState<number | ''>('');
   const [hraReceived, setHraReceived] = useState<number | ''>('');
   const [rentPaid, setRentPaid] = useState<number | ''>('');
   const [isMetro, setIsMetro] = useState(true);
 
-  const yearlyBasic = (Number(basic) || 0) * 12;
-  const yearlyHra = (Number(hraReceived) || 0) * 12;
-  const yearlyRent = (Number(rentPaid) || 0) * 12;
+  const yearlyBasic = (Math.max(0, Number(basic) || 0) + Math.max(0, Number(da) || 0)) * 12;
+  const yearlyHra = Math.max(0, Number(hraReceived) || 0) * 12;
+  const yearlyRent = Math.max(0, Number(rentPaid) || 0) * 12;
 
   const rule1 = yearlyHra;
   const rule2 = Math.max(0, yearlyRent - 0.1 * yearlyBasic);
@@ -22,6 +23,14 @@ export default function HRACalculator() {
 
   const exemptHra = Math.min(rule1, rule2, rule3);
   const taxableHra = Math.max(0, yearlyHra - exemptHra);
+
+  const handleReset = () => {
+    setBasic('');
+    setDa('');
+    setHraReceived('');
+    setRentPaid('');
+    setIsMetro(true);
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-white text-[#092645]">
@@ -50,6 +59,17 @@ export default function HRACalculator() {
                 placeholder="0"
                 value={basic}
                 onChange={(e) => setBasic(e.target.value === '' ? '' : Number(e.target.value))}
+              />
+            </FormField>
+
+            <FormField label="Dearness Allowance — DA (Monthly ₹, optional)" htmlFor="hra-da">
+              <Input
+                id="hra-da"
+                type="number"
+                min="0"
+                placeholder="0"
+                value={da}
+                onChange={(e) => setDa(e.target.value === '' ? '' : Number(e.target.value))}
               />
             </FormField>
 
@@ -88,6 +108,14 @@ export default function HRACalculator() {
               />
               <span>Metro city resident (Delhi, Mumbai, Kolkata, Chennai — 50% limit)</span>
             </label>
+
+            <Button type="button" variant="secondary" onClick={handleReset} className="w-full">
+              Reset Calculator
+            </Button>
+
+            <Alert variant="info">
+              Section 10(13A) HRA exemption is available only under the Old Tax Regime.
+            </Alert>
           </Card>
 
           <div className="rounded-xl bg-[#092645] p-6 text-white shadow-sm sm:p-7">

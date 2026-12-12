@@ -1,11 +1,18 @@
 import hashlib
 import hmac
+import re
 import uuid
 from typing import Dict, Any, Optional
-from ..config import settings
 import logging
+from ..config import settings
 
 logger = logging.getLogger(__name__)
+
+
+def _sanitize_pipe_field(value: str, fallback: str = "") -> str:
+    cleaned = re.sub(r"[\|\r\n]+", " ", str(value or "")).strip()
+    return cleaned or fallback
+
 
 class PayUService:
     @staticmethod
@@ -31,28 +38,26 @@ class PayUService:
         udf3: str = "",
         udf4: str = "",
         udf5: str = "",
-        salt: str = ""
+        salt: str = "",
     ) -> str:
         """
-        PayU hash sequence:
+        PayU forward hash sequence:
         sha512(key|txnid|amount|productinfo|firstname|email|udf1|udf2|udf3|udf4|udf5||||||SALT)
         """
         salt = salt or settings.PAYU_SALT
         key = key or settings.PAYU_KEY
-        
-        # 11 pipe separators after email/udf5 sequence:
-        # udf1|udf2|udf3|udf4|udf5||||||salt -> notice total empty pipes for udf6-10
-        hash_string = f"{key}|{txnid}|{amount}|{productinfo}|{firstname}|{email}|{udf1}|{udf2}|{udf3}|{udf4}|{udf5}||||||{salt}"
-        return hashlib.sha512(hash_string.encode('utf-8')).hexdigest().lower()
+
+        clean_first = _sanitize_pipe_field(firstname, "Taxpayer")
+        clean_prod = _sanitize_pipe_field(productinfo, "TAXVA")
+        clean_email = _sanitize_pipe_field(email)
+
+        hash_string = f"{key}|{txnid}|{amount}|{clean_prod}|{clean_first}|{clean_email}|{udf1}|{udf2}|{udf3}|{udf4}|{udf5}||||||{salt}"
+        return hashlib.sha512(hash_string.encode("utf-8")).hexdigest().lower()
 
     @staticmethod
     def verify_response_hash(payload: Dict[str, Any]) -> bool:
         """
-        Verifies reverse hash from PayU response.
-        If additionalCharges is present:
-        sha512(additionalCharges|salt|status||||||udf5|udf4|udf3|udf2|udf1|email|firstname|productinfo|amount|txnid|key)
-        else:
-        sha512(salt|status||||||udf5|udf4|udf3|udf2|udf1|email|firstname|productinfo|amount|txnid|key)
+        Verifies reverse hash from PayU response using constant-time hmac.compare_digest.
         """
         salt = settings.PAYU_SALT
         key = settings.PAYU_KEY
@@ -75,12 +80,13 @@ class PayUService:
         udf4 = payload.get("udf4", "")
         udf5 = payload.get("udf5", "")
 
-        if additional_charges:
+        has_addl = additional_charges is not None and str(additional_charges).strip() not in {"", "0", "0.0", "0.00"}
+        if has_addl:
             hash_string = f"{additional_charges}|{salt}|{status}||||||{udf5}|{udf4}|{udf3}|{udf2}|{udf1}|{email}|{firstname}|{productinfo}|{amount}|{txnid}|{key}"
         else:
             hash_string = f"{salt}|{status}||||||{udf5}|{udf4}|{udf3}|{udf2}|{udf1}|{email}|{firstname}|{productinfo}|{amount}|{txnid}|{key}"
 
-        calculated_hash = hashlib.sha512(hash_string.encode('utf-8')).hexdigest().lower()
+        calculated_hash = hashlib.sha512(hash_string.encode("utf-8")).hexdigest().lower()
         return hmac.compare_digest(calculated_hash, received_hash.lower())
 
     @classmethod
@@ -92,24 +98,28 @@ class PayUService:
         firstname: str,
         email: str,
         phone: str = "9999999999",
-        user_id: Optional[int] = None
+        user_id: Optional[int] = None,
     ) -> Dict[str, Any]:
         formatted_amount = f"{amount:.2f}"
-        backend_url = settings.BACKEND_URL.rstrip('/')
+        backend_url = settings.BACKEND_URL.rstrip("/")
         surl = f"{backend_url}/api/payment/callback/success"
         furl = f"{backend_url}/api/payment/callback/failure"
-        
+
+        clean_first = _sanitize_pipe_field(firstname, "Taxpayer")
+        clean_prod = _sanitize_pipe_field(productinfo, "TAXVA")
+        clean_email = _sanitize_pipe_field(email)
+        clean_phone = _sanitize_pipe_field(phone, "9999999999")
         udf1 = str(user_id) if user_id else ""
-        
+
         payu_hash = cls.generate_hash(
             key=settings.PAYU_KEY,
             txnid=txnid,
             amount=formatted_amount,
-            productinfo=productinfo,
-            firstname=firstname,
-            email=email,
+            productinfo=clean_prod,
+            firstname=clean_first,
+            email=clean_email,
             udf1=udf1,
-            salt=settings.PAYU_SALT
+            salt=settings.PAYU_SALT,
         )
 
         return {
@@ -118,14 +128,14 @@ class PayUService:
                 "key": settings.PAYU_KEY,
                 "txnid": txnid,
                 "amount": formatted_amount,
-                "productinfo": productinfo,
-                "firstname": firstname,
-                "email": email,
-                "phone": phone,
+                "productinfo": clean_prod,
+                "firstname": clean_first,
+                "email": clean_email,
+                "phone": clean_phone,
                 "surl": surl,
                 "furl": furl,
                 "hash": payu_hash,
                 "udf1": udf1,
-                "service_provider": "payu_paisa"
-            }
+                "service_provider": "payu_paisa",
+            },
         }

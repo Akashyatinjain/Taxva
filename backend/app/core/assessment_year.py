@@ -63,3 +63,17 @@ def parse_assessment_year_start(ay: str) -> str:
     """
     validated = validate_assessment_year(ay)
     return validated[:4]
+
+
+def normalize_assessment_year(ay: Optional[str] = None) -> str:
+    """
+    Normalizes an optional assessment year string (e.g., '2026-27' or 'AY 2026-27').
+    Defaults to current_assessment_year() when blank or invalid.
+    """
+    if not ay or not str(ay).strip():
+        return current_assessment_year()
+    cleaned = re.sub(r"^(?:AY|A\.Y\.?)\s*", "", str(ay).strip(), flags=re.IGNORECASE)
+    try:
+        return validate_assessment_year(cleaned)
+    except ValueError:
+        return current_assessment_year()

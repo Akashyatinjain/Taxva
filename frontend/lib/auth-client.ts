@@ -1,4 +1,14 @@
-import { clearClientStorage, writeClientStorage } from './format';
+import { clearClientStorage, readClientStorage, writeClientStorage } from './format';
+
+export const DRAFT_STORAGE_KEYS = [
+  'verified_pan',
+  'verified_name',
+  'parsedTaxData',
+  'taxva_simulated_filing',
+  'is_simulated_filing',
+  'last_payment_txnid',
+  'taxva_ack_number',
+];
 
 export interface AuthUserPayload {
   id?: number;
@@ -21,10 +31,21 @@ export function getApiBaseUrl(): string {
   return 'http://localhost:8000';
 }
 
+export function getAuthToken(): string | null {
+  return readClientStorage('access_token') || readClientStorage('token');
+}
+
+export function clearDraftStorage() {
+  clearClientStorage(DRAFT_STORAGE_KEYS);
+}
+
 export function persistAuthSession(data: AuthTokenResponse, fallbackName?: string) {
+  // Always clear prior taxpayer draft keys before binding the new authenticated user
+  clearClientStorage(DRAFT_STORAGE_KEYS);
   writeClientStorage('access_token', data.access_token);
   const name = data.user?.full_name?.trim() || fallbackName?.trim();
   if (name) {
+    writeClientStorage('account_name', name);
     writeClientStorage('verified_name', name);
   }
   if (data.user?.email) {
@@ -36,11 +57,11 @@ export function clearAuthSession() {
   clearClientStorage([
     'access_token',
     'token',
-    'verified_name',
+    'nex_token',
+    'account_name',
     'user_email',
-    'verified_pan',
-    'parsedTaxData',
-    'taxva_simulated_filing',
+    'taxva_selected_ay',
+    ...DRAFT_STORAGE_KEYS,
   ]);
 }
 

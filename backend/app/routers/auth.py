@@ -1,6 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
+from pydantic import BaseModel, Field
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from datetime import timedelta
 import jwt
@@ -26,8 +28,13 @@ router = APIRouter()
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/auth/login")
 oauth2_scheme_optional = OAuth2PasswordBearer(tokenUrl="api/auth/login", auto_error=False)
 
-# Rate limiter (imported from main.py where it's initialized)
+# Rate limiter (imported from main_limiter to avoid circular imports)
 from ..main_limiter import limiter
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(..., min_length=1)
+    new_password: str = Field(..., min_length=8)
 
 
 def _normalize_email(email: str) -> str:
@@ -37,6 +44,14 @@ def _normalize_email(email: str) -> str:
 def _find_user_by_email(db: Session, email: str) -> models.User | None:
     normalized = _normalize_email(email)
     return db.query(models.User).filter(func.lower(models.User.email) == normalized).first()
+
+
+def _record_audit(db: Session, user_id: int | None, action: str, detail: str = "", ip: str | None = None) -> None:
+    try:
+        db.add(models.AuditLog(user_id=user_id, action=action, resource="auth", detail=detail, ip_address=ip))
+        db.commit()
+    except Exception:
+        db.rollback()
 
 
 def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
@@ -51,11 +66,14 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
         if email is None:
             raise credentials_exception
         token_data = schemas.TokenData(email=_normalize_email(email))
+        token_version = payload.get("tv")
     except jwt.InvalidTokenError:
         raise credentials_exception
 
     user = _find_user_by_email(db, token_data.email)
     if user is None:
+        raise credentials_exception
+    if token_version is not None and token_version != getattr(user, "token_version", 1):
         raise credentials_exception
     if not user.is_active:
         raise HTTPException(
@@ -77,7 +95,10 @@ def get_optional_current_user(token: str = Depends(oauth2_scheme_optional), db: 
         if email is None:
             return None
         user = _find_user_by_email(db, email)
+        token_version = payload.get("tv")
         if not user or not user.is_active:
+            return None
+        if token_version is not None and token_version != getattr(user, "token_version", 1):
             return None
         return user
     except Exception:
@@ -104,14 +125,25 @@ def register_user(request: Request, user: schemas.UserCreate, db: Session = Depe
         email=normalized_email,
         full_name=cleaned_name,
         hashed_password=hashed_password,
+        auth_provider="email",
+        email_verified=False,
+        token_version=1,
     )
 
-    db.add(new_user)
-    db.commit()
-    db.refresh(new_user)
+    try:
+        db.add(new_user)
+        db.commit()
+        db.refresh(new_user)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=400, detail="Email already registered")
+
+    _record_audit(db, new_user.id, "auth.register", "email signup")
+
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = security.create_access_token(
-        data={"sub": new_user.email}, expires_delta=access_token_expires
+        data={"sub": new_user.email, "tv": new_user.token_version},
+        expires_delta=access_token_expires,
     )
     return {
         "id": new_user.id,
@@ -130,22 +162,26 @@ def register_user(request: Request, user: schemas.UserCreate, db: Session = Depe
 def login_for_access_token(request: Request, form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     normalized_email = _normalize_email(form_data.username)
     user = _find_user_by_email(db, normalized_email)
-    if not user or not security.verify_password(form_data.password, user.hashed_password):
+    if not user:
+        security.verify_dummy_password(form_data.password)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    if not user.is_active:
+    if not security.verify_password(form_data.password, user.hashed_password) or not user.is_active:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Account is deactivated.",
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect email or password",
+            headers={"WWW-Authenticate": "Bearer"},
         )
 
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = security.create_access_token(
-        data={"sub": user.email}, expires_delta=access_token_expires
+        data={"sub": user.email, "tv": getattr(user, "token_version", 1)},
+        expires_delta=access_token_expires,
     )
+    _record_audit(db, user.id, "auth.login", "email login")
     return {"access_token": access_token, "token_type": "bearer", "user": user}
 
 
@@ -155,7 +191,8 @@ def google_login(request: Request, auth_data: schemas.GoogleAuthRequest, db: Ses
     """
     Secure Google Login endpoint.
     Verifies the Firebase ID token server-side before trusting any user data.
-    If user doesn't exist, creates them silently. Returns standard JWT token.
+    If an unverified password stub existed for the same email, replaces the password hash
+    on verified Google claim to prevent pre-account takeover.
     """
     try:
         decoded_token = google_id_token.verify_firebase_token(
@@ -192,30 +229,80 @@ def google_login(request: Request, auth_data: schemas.GoogleAuthRequest, db: Ses
     user = _find_user_by_email(db, normalized_email)
 
     if not user:
-        # Create shadow account for Google user (password is a randomized impossible hash)
         random_hash = security.get_password_hash(secrets.token_urlsafe(32))
         user = models.User(
             email=normalized_email,
             full_name=full_name,
-            hashed_password=random_hash
+            hashed_password=random_hash,
+            auth_provider="google",
+            email_verified=True,
+            token_version=1,
         )
-        db.add(user)
-        db.commit()
-        db.refresh(user)
-    elif not user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Account is deactivated.",
-        )
+        try:
+            db.add(user)
+            db.commit()
+            db.refresh(user)
+        except IntegrityError:
+            db.rollback()
+            user = _find_user_by_email(db, normalized_email)
+    else:
+        if not user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Account is deactivated.",
+            )
+        # Prevent pre-account takeover: if prior unverified email account exists, claim under verified Google auth
+        if not user.email_verified and user.auth_provider == "email":
+            user.hashed_password = security.get_password_hash(secrets.token_urlsafe(32))
+            user.auth_provider = "google"
+            user.email_verified = True
+            user.token_version = (user.token_version or 1) + 1
+            if not user.full_name:
+                user.full_name = full_name
+            db.commit()
+            db.refresh(user)
 
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = security.create_access_token(
-        data={"sub": user.email}, expires_delta=access_token_expires
+        data={"sub": user.email, "tv": getattr(user, "token_version", 1)},
+        expires_delta=access_token_expires,
     )
+    _record_audit(db, user.id, "auth.google_login", "firebase google")
     return {"access_token": access_token, "token_type": "bearer", "user": user}
+
+
+@router.post("/logout")
+def logout_user(current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    current_user.token_version = (getattr(current_user, "token_version", 1) or 1) + 1
+    db.commit()
+    _record_audit(db, current_user.id, "auth.logout", "token revoked")
+    return {"message": "Logged out successfully"}
+
+
+@router.post("/change-password", response_model=schemas.Token)
+def change_password(
+    payload: ChangePasswordRequest,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if len(payload.new_password) < 8 or len(payload.new_password.encode("utf-8")) > 72:
+        raise HTTPException(status_code=422, detail="Use at least 8 characters and at most 72 UTF-8 bytes for your new password.")
+    if not security.verify_password(payload.current_password, current_user.hashed_password):
+        raise HTTPException(status_code=401, detail="Current password is incorrect.")
+
+    current_user.hashed_password = security.get_password_hash(payload.new_password)
+    current_user.token_version = (getattr(current_user, "token_version", 1) or 1) + 1
+    db.commit()
+    db.refresh(current_user)
+    _record_audit(db, current_user.id, "auth.change_password", "password updated")
+
+    access_token = security.create_access_token(
+        data={"sub": current_user.email, "tv": current_user.token_version},
+        expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
+    )
+    return {"access_token": access_token, "token_type": "bearer", "user": current_user}
 
 
 @router.get("/me", response_model=schemas.UserOut)
 def read_users_me(current_user: models.User = Depends(get_current_user)):
     return current_user
-

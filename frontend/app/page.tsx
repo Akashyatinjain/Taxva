@@ -335,7 +335,7 @@ export default function LandingPage() {
                       <p className="mt-2 font-heading text-xl font-extrabold text-[#092645] tabular-nums">
                         ₹92,586
                       </p>
-                      <p className="mt-1 text-[11px] text-[#64748B]">Incl. ₹75,000 standard deduction &amp; 4% cess</p>
+                      <p className="mt-1 text-[11px] text-[#64748B]">On ₹14.5L salary + ₹18.5k interest, ₹75k std. &amp; 4% cess</p>
                     </div>
 
                     <div className="rounded-lg border border-[#E2E8F0] bg-[#F5F7FA] p-3.5">

@@ -36,6 +36,7 @@ export async function POST(request: Request) {
         fullName: true,
         hashedPassword: true,
         isActive: true,
+        tokenVersion: true,
         createdAt: true,
       },
     });
@@ -48,10 +49,10 @@ export async function POST(request: Request) {
     }
 
     if (!user.isActive) {
-      return NextResponse.json({ detail: 'Account is deactivated.' }, { status: 403 });
+      return NextResponse.json({ detail: 'Incorrect email or password' }, { status: 401 });
     }
 
-    const accessToken = await signAccessToken(user.email);
+    const accessToken = await signAccessToken(user.email, user.tokenVersion);
     return NextResponse.json({
       access_token: accessToken,
       token_type: 'bearer',

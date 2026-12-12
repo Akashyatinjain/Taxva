@@ -17,64 +17,74 @@ import {
   User,
 } from 'lucide-react';
 import { DashboardNameContext } from '@/lib/dashboard-profile';
-import { CURRENT_ASSESSMENT_YEAR } from '@/lib/assessmentYear';
+import { useSelectedAssessmentYear } from '@/lib/assessmentYear';
+import { clearDraftStorage, getApiBaseUrl, getAuthToken } from '@/lib/auth-client';
 import { fetchFilingStatus, type FilingStatus } from '@/lib/filing-status';
 import { formatINR, useStorageItem } from '@/lib/format';
 import { serviceInquiryHref } from '@/lib/marketing';
 import { BRAND_NAME } from '@/lib/brand';
+import { notifyWorkflowUpdated, useWorkflowState } from '@/lib/workflow';
 import { Alert, Badge, Card, Dialog, PageHeader, StatCard } from '@/components/ui';
 import type { TaxEstimate } from '@/lib/tax-estimate';
 
 interface ProfileSummary {
   gross_salary?: number;
   other_income?: number;
+  interest_income?: number;
+  dividend_income?: number;
   deductions_80c?: number;
   tds_deducted?: number;
+  tcs_paid?: number;
+  advance_tax_paid?: number;
+  self_assessment_tax?: number;
   capital_gains?: number;
   employer_name?: string;
   pan?: string;
+  selected_regime?: string | null;
 }
 
 const filingGuideSteps = [
   {
     href: '/verify-pan',
     title: '1. Verify your PAN',
-    description: 'Confirm your 10-character PAN and check whether government prefill OTP options are available.',
+    description: 'Confirm your 10-character PAN, DOB, residential status, and provider verification status.',
   },
   {
     href: '/upload',
-    title: '2. Import Form 16 documents',
-    description: 'Upload 1 to 5 Form 16 PDFs together to extract salary, employer TAN/name, and TDS.',
+    title: '2. Import Form 16 & Tax PDFs',
+    description: 'Upload Form 16, Form 26AS, salary slips, or capital gains statements with duplicate protection.',
   },
   {
     href: '/review',
-    title: '3. Review income & deductions',
-    description: 'Verify or edit extracted amounts, Section 80C deductions, and interest income.',
+    title: '3. Review & Confirm Return',
+    description: 'Verify or edit personal details, bank accounts, income, deductions, and confirm draft totals.',
   },
   {
     href: '/compare',
-    title: '4. Compare tax regimes',
-    description: 'Evaluate Old vs New tax regime liability, rebates, and marginal relief side by side.',
+    title: '4. Compare Regimes & Select',
+    description: 'Evaluate Old vs New tax regime liability, rebates, and marginal relief and save your choice.',
   },
   {
     href: '/select-plan',
-    title: '5. Complete plan checkout',
-    description: 'Select your ITR-1 filing plan and complete PayU payment verification.',
+    title: '5. Complete Plan Checkout',
+    description: 'Select your ITR filing plan and complete PayU payment verification with GST receipt.',
   },
   {
     href: '/export',
-    title: '6. Submit or export ITR-1 JSON',
-    description: 'Download validated ITR-1 draft JSON or submit and e-verify via Aadhaar OTP.',
+    title: '6. Validate, File & Export ITR',
+    description: 'Run preflight checks, download computation PDFs / ITR JSON, or submit and e-verify.',
   },
 ];
 
 export default function DashboardPage() {
   const userName = useContext(DashboardNameContext);
+  const [selectedAy] = useSelectedAssessmentYear();
   const [guideOpen, setGuideOpen] = useState(false);
 
   const storedPan = useStorageItem('verified_pan');
   const storedTaxJson = useStorageItem('parsedTaxData');
 
+  const { workflow, refresh: refreshWorkflow } = useWorkflowState(selectedAy);
   const [apiProfile, setApiProfile] = useState<ProfileSummary | null>(null);
   const [estimate, setEstimate] = useState<TaxEstimate | null>(null);
   const [filing, setFiling] = useState<FilingStatus | null | undefined>(undefined);
@@ -89,16 +99,16 @@ export default function DashboardPage() {
   })();
 
   const profile = apiProfile ?? parsedLocalProfile;
-  const pan = apiProfile?.pan || storedPan || parsedLocalProfile?.pan || null;
+  const pan = workflow?.pan || apiProfile?.pan || storedPan || parsedLocalProfile?.pan || null;
 
   useEffect(() => {
-    const token = localStorage.getItem('access_token');
+    const token = getAuthToken();
     if (!token) return;
 
     const controller = new AbortController();
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+    const apiUrl = getApiBaseUrl();
 
-    fetchFilingStatus(controller.signal)
+    fetchFilingStatus(controller.signal, selectedAy)
       .then((status) => {
         if (!controller.signal.aborted) setFiling(status);
       })
@@ -115,14 +125,19 @@ export default function DashboardPage() {
         if (controller.signal.aborted || !data || Object.keys(data).length === 0) return;
         setApiProfile(data);
 
-        if ((data.gross_salary || data.other_income) && !data.capital_gains) {
+        const totalInc =
+          (data.gross_salary ?? 0) +
+          (data.other_income ?? 0) +
+          (data.interest_income ?? 0) +
+          (data.dividend_income ?? 0);
+        if (totalInc > 0 && !(data.capital_gains ?? 0)) {
           fetch(`${apiUrl}/api/tax/compute`, {
             method: 'POST',
             headers: {
               Authorization: `Bearer ${token}`,
               'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ assessment_year: CURRENT_ASSESSMENT_YEAR }),
+            body: JSON.stringify({ assessment_year: selectedAy }),
             signal: controller.signal,
           })
             .then((r) => (r.ok ? r.json() : null))
@@ -135,11 +150,11 @@ export default function DashboardPage() {
       .catch(() => {});
 
     return () => controller.abort();
-  }, []);
+  }, [selectedAy]);
 
   const isVerified = filing?.status === 'verified';
   const isFiled = isVerified || filing?.status === 'submitted' || filing?.status === 'everify_pending';
-  const confirmedVerification = isVerified && !filing?.simulated;
+  const confirmedVerification = isVerified && !filing?.simulated && !filing?.user_reported_ack;
 
   const filingLabel =
     filing === undefined
@@ -149,6 +164,8 @@ export default function DashboardPage() {
       : isFiled
       ? filing.simulated
         ? 'Demo filing'
+        : filing.user_reported_ack
+        ? 'User-reported ACK'
         : confirmedVerification
         ? 'e-Verified'
         : 'Submitted · e-Verification pending'
@@ -158,33 +175,67 @@ export default function DashboardPage() {
       ? 'Submission failed'
       : 'Draft in preparation';
 
-  const hasProfileData = Boolean(
-    profile && ((profile.gross_salary ?? 0) > 0 || (profile.other_income ?? 0) > 0 || (profile.tds_deducted ?? 0) > 0),
-  );
-  const step1Complete = Boolean(pan);
-  const step2Complete = hasProfileData;
-  const step3Complete = Boolean(estimate);
+  const grossIncome =
+    (profile?.gross_salary ?? 0) +
+    (profile?.other_income ?? 0) +
+    (profile?.interest_income ?? 0) +
+    (profile?.dividend_income ?? 0);
+  const tdsPaid =
+    (profile?.tds_deducted ?? 0) +
+    (profile?.tcs_paid ?? 0) +
+    (profile?.advance_tax_paid ?? 0) +
+    (profile?.self_assessment_tax ?? 0);
+  const hasProfileData = Boolean(profile && (grossIncome > 0 || tdsPaid > 0));
 
-  const currentStep = isFiled ? 5 : !step1Complete ? 0 : !step2Complete ? 1 : 2;
-  const nextHref = filingGuideSteps[currentStep]?.href || '/upload';
+  const wfSteps = workflow?.steps ?? [];
+  const nextPendingStep = wfSteps.find((s) => !s.completed || s.needs_attention) ?? wfSteps[wfSteps.length - 1];
+  const step1Complete = wfSteps.find((s) => s.key === 'verify_pan')?.completed ?? Boolean(pan);
+  const step2Complete = wfSteps.find((s) => s.key === 'upload')?.completed ?? hasProfileData;
+  const step3Complete = wfSteps.find((s) => s.key === 'review')?.completed ?? Boolean(estimate);
+
+  const currentStep = isFiled ? 5 : nextPendingStep ? Math.max(0, wfSteps.indexOf(nextPendingStep)) : !step1Complete ? 0 : !step2Complete ? 1 : 2;
+  const nextHref = isFiled ? '/export' : nextPendingStep?.href || filingGuideSteps[currentStep]?.href || '/upload';
   const nextLabel = isFiled
     ? 'View Filing Status'
     : !step1Complete
     ? 'Start PAN Verification'
     : !step2Complete
     ? 'Upload Form 16 PDFs'
-    : 'Review Return & Estimate';
+    : nextPendingStep?.key === 'review'
+    ? 'Review & Confirm Return'
+    : nextPendingStep?.key === 'compare'
+    ? 'Compare & Select Regime'
+    : nextPendingStep?.key === 'checkout'
+    ? 'Complete Checkout'
+    : 'Validate & Export Return';
 
-  const grossIncome = (profile?.gross_salary ?? 0) + (profile?.other_income ?? 0);
-  const tdsPaid = profile?.tds_deducted ?? 0;
-  const bestTax = estimate?.recommendation.best_tax;
-  const refundOrPayable = estimate?.recommendation.refund;
+  const activeRegimeKey = workflow?.selected_regime || estimate?.selected_regime || estimate?.recommendation.regime;
+  const bestTax =
+    activeRegimeKey === 'old'
+      ? estimate?.old_regime.total_tax
+      : activeRegimeKey === 'new'
+      ? estimate?.new_regime.total_tax
+      : estimate?.recommendation.best_tax;
+  const refundOrPayable = bestTax !== undefined ? tdsPaid - bestTax : estimate?.recommendation.refund;
+
+  const handleFileAnother = async () => {
+    const token = getAuthToken();
+    if (token) {
+      await fetch(`${getApiBaseUrl()}/api/profile/reset-draft`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {});
+    }
+    clearDraftStorage();
+    notifyWorkflowUpdated();
+    refreshWorkflow();
+  };
 
   return (
     <div className="space-y-6 pb-14">
       <PageHeader
         title={`Welcome, ${userName}`}
-        subtitle={`Manage your AY ${CURRENT_ASSESSMENT_YEAR} income tax preparation, document extraction, and filing status.`}
+        subtitle={`Manage your AY ${selectedAy} income tax preparation (${workflow?.recommended_itr_form || 'ITR-1'}), document extraction, and filing status.`}
         actions={
           <>
             <Link href="/chat" className="btn-secondary">
@@ -199,12 +250,21 @@ export default function DashboardPage() {
         }
       />
 
-      {/* Financial & Filing Summary Metrics (Strictly real API/draft data) */}
+      {workflow?.computation_stale && (
+        <Alert variant="warning" title="Return figures modified — regime review required">
+          Your financial data changed after your last tax computation.{' '}
+          <Link href="/compare" className="font-bold underline">
+            Re-run Regime Comparison
+          </Link>{' '}
+          before exporting or filing.
+        </Alert>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Filing Status"
           value={filingLabel}
-          detail={`AY ${CURRENT_ASSESSMENT_YEAR}${pan ? ` · PAN ${pan}` : ' · PAN not linked'}`}
+          detail={`AY ${selectedAy}${pan ? ` · PAN ${pan}` : ' · PAN not linked'}`}
           icon={ShieldCheck}
           tone={confirmedVerification ? 'success' : isFiled ? 'warning' : 'navy'}
         />
@@ -220,7 +280,7 @@ export default function DashboardPage() {
           value={bestTax !== undefined ? formatINR(bestTax) : '—'}
           detail={
             estimate
-              ? `Best: ${estimate.recommendation.regime === 'new' ? 'New' : 'Old'} Regime`
+              ? `${activeRegimeKey === 'old' ? 'Old' : 'New'} Regime${workflow?.selected_regime ? ' (Selected)' : ' (Recommended)'}`
               : profile?.capital_gains
               ? 'Capital gains require ITR-2 quote'
               : 'Review draft to compute tax'
@@ -231,7 +291,7 @@ export default function DashboardPage() {
         <StatCard
           title={refundOrPayable !== undefined && refundOrPayable < 0 ? 'Balance Tax Payable' : 'Estimated Refund'}
           value={refundOrPayable !== undefined ? formatINR(Math.abs(refundOrPayable)) : '—'}
-          detail={hasProfileData ? `TDS credited: ${formatINR(tdsPaid)}` : 'TDS pending Form 16 import'}
+          detail={hasProfileData ? `Taxes paid: ${formatINR(tdsPaid)}` : 'TDS pending Form 16 import'}
           icon={Activity}
           tone={
             refundOrPayable === undefined
@@ -250,7 +310,7 @@ export default function DashboardPage() {
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <Badge variant={isFiled ? 'success' : 'orange'} dot>
-                AY {CURRENT_ASSESSMENT_YEAR} · {filingLabel}
+                AY {selectedAy} · {filingLabel}
               </Badge>
               <button
                 type="button"
@@ -307,31 +367,44 @@ export default function DashboardPage() {
                   </p>
                 </div>
 
-                {/* Progress Milestones */}
+                {/* Progress Milestones (6-Step Connected Workflow) */}
                 <div className="grid gap-3 sm:grid-cols-3">
-                  {[
-                    {
-                      step: 1,
-                      title: 'PAN & Prefill',
-                      status: step1Complete ? 'Saved' : 'Pending',
-                      done: step1Complete,
-                      href: '/verify-pan',
-                    },
-                    {
-                      step: 2,
-                      title: 'Form 16 & Income',
-                      status: step2Complete ? 'Imported' : 'Pending upload',
-                      done: step2Complete,
-                      href: '/upload',
-                    },
-                    {
-                      step: 3,
-                      title: 'Tax Estimate & Review',
-                      status: step3Complete ? 'Calculated' : 'Awaiting review',
-                      done: step3Complete,
-                      href: '/review',
-                    },
-                  ].map((item) => (
+                  {(wfSteps.length > 0
+                    ? wfSteps.map((s, idx) => ({
+                        step: idx + 1,
+                        title: s.label,
+                        status: s.needs_attention
+                          ? 'Needs review'
+                          : s.completed
+                          ? s.summary || 'Completed'
+                          : s.summary || 'Pending',
+                        done: s.completed && !s.needs_attention,
+                        href: s.href,
+                      }))
+                    : [
+                        {
+                          step: 1,
+                          title: 'PAN & Prefill',
+                          status: step1Complete ? 'Saved' : 'Pending',
+                          done: step1Complete,
+                          href: '/verify-pan',
+                        },
+                        {
+                          step: 2,
+                          title: 'Form 16 & Income',
+                          status: step2Complete ? 'Imported' : 'Pending upload',
+                          done: step2Complete,
+                          href: '/upload',
+                        },
+                        {
+                          step: 3,
+                          title: 'Tax Estimate & Review',
+                          status: step3Complete ? 'Calculated' : 'Awaiting review',
+                          done: step3Complete,
+                          href: '/review',
+                        },
+                      ]
+                  ).map((item) => (
                     <Link
                       key={item.step}
                       href={item.href}
@@ -350,7 +423,7 @@ export default function DashboardPage() {
                         <p className="font-heading text-sm font-bold text-[#092645] group-hover:underline">
                           {item.title}
                         </p>
-                        <p className="mt-0.5 text-xs text-[#64748B]">{item.status}</p>
+                        <p className="mt-0.5 truncate text-xs text-[#64748B]">{item.status}</p>
                       </div>
                     </Link>
                   ))}
@@ -374,13 +447,7 @@ export default function DashboardPage() {
                 </Link>
                 <Link
                   href="/verify-pan"
-                  onClick={() => {
-                    localStorage.removeItem('verified_pan');
-                    localStorage.removeItem('verified_name');
-                    localStorage.removeItem('parsedTaxData');
-                    localStorage.removeItem('itr_filed');
-                    localStorage.removeItem('ack_number');
-                  }}
+                  onClick={() => void handleFileAnother()}
                   className="text-xs font-semibold text-[#092645] hover:underline"
                 >
                   + File for another taxpayer
@@ -501,7 +568,7 @@ export default function DashboardPage() {
         open={guideOpen}
         onClose={() => setGuideOpen(false)}
         title="ITR Filing Checklist"
-        description={`Follow these six stages to prepare and finalize your AY ${CURRENT_ASSESSMENT_YEAR} return.`}
+        description={`Follow these six stages to prepare and finalize your AY ${selectedAy} return.`}
       >
         <ol className="space-y-2.5">
           {filingGuideSteps.map((step, index) => {

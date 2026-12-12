@@ -13,6 +13,8 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { SafeMarkdown } from '@/components/SafeMarkdown';
+import { getApiBaseUrl, getAuthToken } from '@/lib/auth-client';
 import { BRAND_NAME } from '@/lib/brand';
 import { MOTION_EASE } from '@/lib/motion';
 
@@ -68,8 +70,7 @@ export default function Chatbot({ isOpen, onOpenChange }: ChatbotProps) {
     setIsLoading(true);
 
     try {
-      const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+      const token = getAuthToken();
 
       const headers: Record<string, string> = {
         'Content-Type': 'application/json',
@@ -78,7 +79,7 @@ export default function Chatbot({ isOpen, onOpenChange }: ChatbotProps) {
         headers['Authorization'] = `Bearer ${token}`;
       }
 
-      const res = await fetch(`${API_URL}/api/chat`, {
+      const res = await fetch(`${getApiBaseUrl()}/api/chat`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -114,54 +115,6 @@ export default function Chatbot({ isOpen, onOpenChange }: ChatbotProps) {
   const handleExpandStudio = () => {
     onOpenChange(false);
     router.push('/chat');
-  };
-
-  const renderFormattedText = (content: string) => {
-    const lines = content.split('\n');
-    return (
-      <div className="space-y-1.5 text-[13.5px] leading-relaxed">
-        {lines.map((line, idx) => {
-          if (!line.trim()) {
-            return <div key={idx} className="h-1" />;
-          }
-          if (line.startsWith('### ')) {
-            return (
-              <h4 key={idx} className="mt-2 mb-1 font-heading text-sm font-bold text-[#092645]">
-                {line.replace('### ', '')}
-              </h4>
-            );
-          }
-          if (line.startsWith('**') && line.endsWith('**')) {
-            return (
-              <p key={idx} className="font-bold text-[#092645]">
-                {line.replace(/\*\*/g, '')}
-              </p>
-            );
-          }
-          if (line.startsWith('- ') || line.startsWith('* ')) {
-            const raw = line.substring(2);
-            return (
-              <div key={idx} className="flex items-start gap-2 pl-1">
-                <span className="mt-0.5 shrink-0 font-bold text-[#F58220]">•</span>
-                <span
-                  dangerouslySetInnerHTML={{
-                    __html: raw.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-[#092645]">$1</strong>'),
-                  }}
-                />
-              </div>
-            );
-          }
-          return (
-            <p
-              key={idx}
-              dangerouslySetInnerHTML={{
-                __html: line.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-[#092645]">$1</strong>'),
-              }}
-            />
-          );
-        })}
-      </div>
-    );
   };
 
   return (
@@ -264,7 +217,7 @@ export default function Chatbot({ isOpen, onOpenChange }: ChatbotProps) {
                     {msg.role === 'user' ? (
                       <p className="text-[13.5px] leading-relaxed whitespace-pre-wrap">{msg.content}</p>
                     ) : (
-                      renderFormattedText(msg.content)
+                      <SafeMarkdown content={msg.content} compact />
                     )}
                   </div>
                 </div>
