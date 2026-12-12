@@ -1,8 +1,10 @@
-from fastapi import FastAPI, Request
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from sqlalchemy import text
 from starlette.middleware.base import BaseHTTPMiddleware
 import os
 import logging
@@ -43,15 +45,18 @@ except Exception as e:
 # Warn about unverified Sandbox endpoints at module load
 check_and_log_unverified_endpoints()
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    check_and_log_unverified_endpoints()
+    yield
+
+
 app = FastAPI(
     title=f"{settings.PROJECT_NAME} API",
     description="API for the ITR Filing Platform and WhatsApp Bot",
     version="1.0.0",
+    lifespan=lifespan,
 )
-
-@app.on_event("startup")
-async def startup_check_endpoints():
-    check_and_log_unverified_endpoints()
 
 # --- Rate Limiting ---
 app.state.limiter = limiter
@@ -95,6 +100,17 @@ async def root():
 @app.get("/health")
 async def health_check():
     return {"status": "healthy"}
+
+
+@app.get("/health/db")
+async def database_health_check():
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return {"status": "healthy", "database": engine.dialect.name}
+    except Exception as exc:
+        logger.error("Database health check failed: %s", exc)
+        raise HTTPException(status_code=503, detail="Database connection failed")
 
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(upload.router, prefix="/api/upload", tags=["upload"])

@@ -52,6 +52,16 @@ export function writeClientStorage(key: string, value: string | null): void {
   } catch {}
 }
 
+export function clearClientStorage(keys: string[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    for (const key of keys) {
+      window.localStorage.removeItem(key);
+    }
+    window.dispatchEvent(new Event(STORAGE_EVENT));
+  } catch {}
+}
+
 /**
  * Hydration-safe localStorage hook using React's useSyncExternalStore.
  * Renders serverFallback during SSR/hydration, then syncs to client localStorage without cascading effects.

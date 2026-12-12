@@ -13,7 +13,11 @@ if database_url.get_backend_name() == "sqlite":
         database_url, connect_args={"check_same_thread": False}
     )
 else:
-    engine = create_engine(database_url, pool_pre_ping=True)
+    engine = create_engine(
+        database_url,
+        pool_pre_ping=True,
+        pool_recycle=300,
+    )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

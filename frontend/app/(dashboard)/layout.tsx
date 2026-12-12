@@ -27,6 +27,7 @@ import {
   X,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
+import { clearAuthSession, fetchAuthEndpoint } from '@/lib/auth-client';
 import { DashboardNameContext } from '@/lib/dashboard-profile';
 import { CURRENT_ASSESSMENT_YEAR } from '@/lib/assessmentYear';
 import { fetchFilingStatus, type FilingStatus } from '@/lib/filing-status';
@@ -104,7 +105,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   useEffect(() => {
     const token = localStorage.getItem('access_token');
-    const redirectToLogin = () => router.push(`/login?redirect=${encodeURIComponent(pathname)}`);
+    const redirectToLogin = (expired = false) => {
+      const qs = new URLSearchParams({ redirect: pathname });
+      if (expired) qs.set('expired', 'true');
+      router.push(`/login?${qs.toString()}`);
+    };
     if (!token) {
       redirectToLogin();
       return;
@@ -113,7 +118,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     const controller = new AbortController();
     const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
-    fetch(`${API_URL}/api/auth/me`, {
+    fetchAuthEndpoint('/api/auth/me', {
       headers: { Authorization: `Bearer ${token}` },
       signal: controller.signal,
     })
@@ -128,9 +133,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             setApiEmail(data.email);
             localStorage.setItem('user_email', data.email);
           }
-        } else if (res.status === 401 && !controller.signal.aborted && localStorage.getItem('access_token') === token) {
-          localStorage.removeItem('access_token');
-          redirectToLogin();
+        } else if ((res.status === 401 || res.status === 403) && !controller.signal.aborted && localStorage.getItem('access_token') === token) {
+          clearAuthSession();
+          redirectToLogin(true);
         }
       })
       .catch(() => {});
@@ -183,7 +188,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem('access_token');
+    clearAuthSession();
     router.push('/login');
   };
 

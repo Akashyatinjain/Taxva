@@ -1,1 +1,1 @@
-from .user import UserBase, UserCreate, UserLogin, UserOut, Token, TokenData, GoogleAuthRequest
+from .user import UserBase, UserCreate, UserLogin, UserOut, UserRegisterOut, Token, TokenData, GoogleAuthRequest

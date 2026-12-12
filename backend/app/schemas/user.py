@@ -20,6 +20,11 @@ class UserOut(UserBase):
 
     model_config = ConfigDict(from_attributes=True)
 
+class UserRegisterOut(UserOut):
+    access_token: str
+    token_type: str = "bearer"
+    user: Optional[UserOut] = None
+
 class Token(BaseModel):
     access_token: str
     token_type: str

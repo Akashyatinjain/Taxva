@@ -8,11 +8,22 @@ import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { Logo } from '@/components/Logo';
 import { AuthBrandPanel } from '@/components/AuthBrandPanel';
 import { Alert, Button, Card, FormField, Input } from '@/components/ui';
+import {
+  clearAuthSession,
+  extractApiError,
+  fetchAuthEndpoint,
+  formatFirebaseAuthError,
+  getApiBaseUrl,
+  isFirebaseClientConfigured,
+  persistAuthSession,
+} from '@/lib/auth-client';
 import { postAuthDestination } from '@/lib/auth-navigation';
+import { readClientStorage } from '@/lib/format';
 import { auth } from '@/lib/firebase';
 import { serviceInquiryHref } from '@/lib/marketing';
 
 const signupLinkClass = 'font-semibold text-[#092645] underline-offset-4 hover:underline';
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function SignupLink() {
   const redirect = postAuthDestination(useSearchParams().get('redirect'));
@@ -25,13 +36,25 @@ function SignupLink() {
 }
 
 function StatusNotice() {
-  const registered = useSearchParams().get('registered') === 'true';
-  if (!registered) return null;
-  return (
-    <Alert variant="success" title="Account created">
-      Your account is ready. Log in below to access your tax preparation workspace.
-    </Alert>
-  );
+  const searchParams = useSearchParams();
+  const registered = searchParams.get('registered') === 'true';
+  const expired = searchParams.get('expired') === 'true';
+
+  if (registered) {
+    return (
+      <Alert variant="success" title="Account created">
+        Your account is ready. Log in below to access your tax preparation workspace.
+      </Alert>
+    );
+  }
+  if (expired) {
+    return (
+      <Alert variant="warning" title="Session expired">
+        Your session has signed out or expired. Please log in again to continue.
+      </Alert>
+    );
+  }
+  return null;
 }
 
 export default function LoginPage() {
@@ -45,43 +68,87 @@ export default function LoginPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    router.prefetch(postAuthDestination(new URLSearchParams(window.location.search).get('redirect')));
-    const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-    fetch(`${API_URL}/health`, { method: 'GET' }).catch(() => {});
+    const dest = postAuthDestination(new URLSearchParams(window.location.search).get('redirect'));
+    router.prefetch(dest);
+
+    const apiBase = getApiBaseUrl();
+    if (apiBase) {
+      fetch(`${apiBase}/health`, { method: 'GET' }).catch(() => {});
+    }
+
+    const existingToken = readClientStorage('access_token');
+    if (!existingToken) return;
+
+    const controller = new AbortController();
+    fetchAuthEndpoint('/api/auth/me', {
+      headers: { Authorization: `Bearer ${existingToken}` },
+      signal: controller.signal,
+    })
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        if (res.ok) {
+          router.replace(dest);
+        } else if (res.status === 401 || res.status === 403) {
+          clearAuthSession();
+        }
+      })
+      .catch(() => {});
+
+    return () => controller.abort();
   }, [router]);
+
+  const getDestination = () =>
+    postAuthDestination(new URLSearchParams(window.location.search).get('redirect'));
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanedEmail = email.trim().toLowerCase();
+    if (!EMAIL_RE.test(cleanedEmail)) {
+      setError('Enter a valid email address.');
+      return;
+    }
+    if (!password) {
+      setError('Enter your password.');
+      return;
+    }
+
     setSignInMethod('email');
     setError('');
     try {
-      const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-      const response = await fetch(`${API_URL}/api/auth/login`, {
+      const response = await fetchAuthEndpoint('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ username: email, password }),
+        body: new URLSearchParams({ username: cleanedEmail, password }),
       });
+
+      const payload = await response.json().catch(() => null);
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.detail || 'Incorrect email or password.');
+        throw new Error(extractApiError(payload, response.status, 'Incorrect email or password.'));
       }
-      const data = await response.json();
-      localStorage.setItem('access_token', data.access_token);
-      if (data.user?.full_name) {
-        localStorage.setItem('verified_name', data.user.full_name);
+
+      if (!payload?.access_token) {
+        throw new Error('Authentication server did not return a session token.');
       }
-      if (data.user?.email) {
-        localStorage.setItem('user_email', data.user.email);
-      }
-      router.push(postAuthDestination(new URLSearchParams(window.location.search).get('redirect')));
+
+      persistAuthSession(payload);
+      router.push(getDestination());
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Unable to log in. Please verify your details and try again.');
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to log in. Verify the backend server is running and try again.',
+      );
     } finally {
       setSignInMethod(null);
     }
   };
 
   const handleGoogleSignIn = async () => {
+    if (!isFirebaseClientConfigured()) {
+      setError('Google Sign-In requires Firebase web credentials in your environment. Use email and password login below.');
+      return;
+    }
+
     setSignInMethod('google');
     setError('');
     try {
@@ -89,31 +156,28 @@ export default function LoginPage() {
       provider.setCustomParameters({ prompt: 'select_account' });
       const result = await signInWithPopup(auth, provider);
       const idToken = await result.user.getIdToken();
-      const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+      const apiBase = getApiBaseUrl();
+      if (!apiBase) {
+        throw new Error('Google Sign-In verification requires the FastAPI backend URL.');
+      }
 
-      const loginResponse = await fetch(`${API_URL}/api/auth/google`, {
+      const loginResponse = await fetch(`${apiBase}/api/auth/google`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id_token: idToken }),
       });
 
-      if (loginResponse.ok) {
-        const data = await loginResponse.json();
-        localStorage.setItem('access_token', data.access_token);
-        if (data.user?.full_name) {
-          localStorage.setItem('verified_name', data.user.full_name);
-        }
-        if (data.user?.email) {
-          localStorage.setItem('user_email', data.user.email);
-        }
-        router.push(postAuthDestination(new URLSearchParams(window.location.search).get('redirect')));
-      } else {
-        const errJson = await loginResponse.json().catch(() => ({}));
-        throw new Error(errJson.detail || 'Failed to verify Google sign-in with the server.');
+      const payload = await loginResponse.json().catch(() => null);
+      if (!loginResponse.ok) {
+        throw new Error(
+          extractApiError(payload, loginResponse.status, 'Failed to verify Google sign-in with the server.'),
+        );
       }
+
+      persistAuthSession(payload);
+      router.push(getDestination());
     } catch (err) {
-      console.error(err);
-      setError(err instanceof Error ? err.message : 'Google sign-in failed. Please try again.');
+      setError(formatFirebaseAuthError(err));
     } finally {
       setSignInMethod(null);
     }
@@ -185,7 +249,7 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <form onSubmit={handleLogin} className="space-y-4">
+            <form onSubmit={handleLogin} noValidate className="space-y-4">
               <FormField label="Email address" htmlFor="email" required>
                 <Input
                   id="email"

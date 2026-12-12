@@ -96,6 +96,13 @@ def test_api_health_endpoint(client):
     assert res.json() == {"status": "healthy"}
 
 
+def test_api_db_health_endpoint(client):
+    with patch("app.main.engine", api_test_engine):
+        res = client.get("/health/db")
+    assert res.status_code == 200
+    assert res.json()["status"] == "healthy"
+
+
 def test_api_security_headers_middleware(client):
     res = client.get("/health")
     assert res.status_code == 200
@@ -194,6 +201,39 @@ def test_auth_read_me_unauthenticated(client):
 def test_auth_read_me_invalid_token(client):
     res = client.get("/api/auth/me", headers={"Authorization": "Bearer invalid_garbage_token"})
     assert res.status_code == 401
+
+
+def test_auth_case_insensitive_register_and_login(client):
+    res = client.post(
+        "/api/auth/register",
+        json={"email": "CaseUser@OfsTax.in", "full_name": "  Case Taxpayer  ", "password": "StrongPassword123!"},
+    )
+    assert res.status_code == 200
+    created = res.json()
+    assert created["email"] == "caseuser@ofstax.in"
+    assert created["full_name"] == "Case Taxpayer"
+
+    dup = client.post(
+        "/api/auth/register",
+        json={"email": "CASEUSER@OFSTAX.IN", "full_name": "Dup User", "password": "StrongPassword123!"},
+    )
+    assert dup.status_code == 400
+    assert "already registered" in dup.json()["detail"].lower()
+
+    login_res = client.post(
+        "/api/auth/login",
+        data={"username": "  CASEUSER@OfsTax.IN  ", "password": "StrongPassword123!"},
+    )
+    assert login_res.status_code == 200
+    assert "access_token" in login_res.json()
+
+
+def test_auth_register_rejects_blank_full_name(client):
+    res = client.post(
+        "/api/auth/register",
+        json={"email": "blankname@ofstax.in", "full_name": "   ", "password": "StrongPassword123!"},
+    )
+    assert res.status_code == 422
 
 
 def test_auth_google_login_success(client):

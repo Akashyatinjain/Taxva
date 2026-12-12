@@ -8,8 +8,20 @@ import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { Logo } from '@/components/Logo';
 import { AuthBrandPanel } from '@/components/AuthBrandPanel';
 import { Alert, Button, Card, FormField, Input } from '@/components/ui';
+import {
+  clearAuthSession,
+  extractApiError,
+  fetchAuthEndpoint,
+  formatFirebaseAuthError,
+  getApiBaseUrl,
+  isFirebaseClientConfigured,
+  persistAuthSession,
+} from '@/lib/auth-client';
 import { postAuthDestination } from '@/lib/auth-navigation';
+import { readClientStorage } from '@/lib/format';
 import { auth } from '@/lib/firebase';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function SignupPage() {
   const router = useRouter();
@@ -18,18 +30,45 @@ export default function SignupPage() {
     full_name: '',
     email: '',
     password: '',
+    confirm_password: '',
   });
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [method, setMethod] = useState<'email' | 'google' | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    router.prefetch(postAuthDestination(new URLSearchParams(window.location.search).get('redirect')));
-    const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-    fetch(`${API_URL}/health`, { method: 'GET' }).catch(() => {});
+    const dest = postAuthDestination(new URLSearchParams(window.location.search).get('redirect'));
+    router.prefetch(dest);
+
+    const apiBase = getApiBaseUrl();
+    if (apiBase) {
+      fetch(`${apiBase}/health`, { method: 'GET' }).catch(() => {});
+    }
+
+    const existingToken = readClientStorage('access_token');
+    if (!existingToken) return;
+
+    const controller = new AbortController();
+    fetchAuthEndpoint('/api/auth/me', {
+      headers: { Authorization: `Bearer ${existingToken}` },
+      signal: controller.signal,
+    })
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        if (res.ok) {
+          router.replace(dest);
+        } else if (res.status === 401 || res.status === 403) {
+          clearAuthSession();
+        }
+      })
+      .catch(() => {});
+
+    return () => controller.abort();
   }, [router]);
 
-  const getDestination = () => postAuthDestination(new URLSearchParams(window.location.search).get('redirect'));
+  const getDestination = () =>
+    postAuthDestination(new URLSearchParams(window.location.search).get('redirect'));
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -37,8 +76,28 @@ export default function SignupPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanedName = formData.full_name.trim();
+    const cleanedEmail = formData.email.trim().toLowerCase();
+    const passwordBytes = new TextEncoder().encode(formData.password).length;
+
+    if (cleanedName.length < 2) {
+      setError('Enter your full name (at least 2 characters).');
+      return;
+    }
+    if (!EMAIL_RE.test(cleanedEmail)) {
+      setError('Enter a valid email address.');
+      return;
+    }
     if (formData.password.length < 8) {
       setError('Password must be at least 8 characters long.');
+      return;
+    }
+    if (passwordBytes > 72) {
+      setError('Password must be 72 UTF-8 bytes or fewer.');
+      return;
+    }
+    if (formData.password !== formData.confirm_password) {
+      setError('Passwords do not match.');
       return;
     }
 
@@ -46,51 +105,60 @@ export default function SignupPage() {
     setError('');
 
     try {
-      const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-
-      const response = await fetch(`${API_URL}/api/auth/register`, {
+      const registerResponse = await fetchAuthEndpoint('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.detail || 'Failed to register');
-      }
-
-      const loginResponse = await fetch(`${API_URL}/api/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          username: formData.email,
+        body: JSON.stringify({
+          full_name: cleanedName,
+          email: cleanedEmail,
           password: formData.password,
         }),
       });
 
-      if (loginResponse.ok) {
-        const loginData = await loginResponse.json();
-        localStorage.setItem('access_token', loginData.access_token);
-        if (loginData.user?.full_name) {
-          localStorage.setItem('verified_name', loginData.user.full_name);
-        } else if (formData.full_name) {
-          localStorage.setItem('verified_name', formData.full_name);
-        }
-        if (loginData.user?.email) {
-          localStorage.setItem('user_email', loginData.user.email);
-        }
+      const registerPayload = await registerResponse.json().catch(() => null);
+      if (!registerResponse.ok) {
+        throw new Error(extractApiError(registerPayload, registerResponse.status, 'Failed to register account.'));
+      }
+
+      if (registerPayload?.access_token) {
+        persistAuthSession(registerPayload, cleanedName);
+        router.push(getDestination());
+        return;
+      }
+
+      const loginResponse = await fetchAuthEndpoint('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          username: cleanedEmail,
+          password: formData.password,
+        }),
+      });
+
+      const loginData = await loginResponse.json().catch(() => null);
+      if (loginResponse.ok && loginData?.access_token) {
+        persistAuthSession(loginData, cleanedName);
         router.push(getDestination());
       } else {
         router.push(`/login?${new URLSearchParams({ registered: 'true', redirect: getDestination() })}`);
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Registration failed');
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Registration failed. Verify the backend server is running and try again.',
+      );
     } finally {
       setMethod(null);
     }
   };
 
   const handleGoogleSignUp = async () => {
+    if (!isFirebaseClientConfigured()) {
+      setError('Google Sign-Up requires Firebase web credentials in your environment. Create an account with email below.');
+      return;
+    }
+
     setMethod('google');
     setError('');
     try {
@@ -98,31 +166,26 @@ export default function SignupPage() {
       provider.setCustomParameters({ prompt: 'select_account' });
       const result = await signInWithPopup(auth, provider);
       const idToken = await result.user.getIdToken();
-      const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+      const apiBase = getApiBaseUrl();
+      if (!apiBase) {
+        throw new Error('Google Sign-Up verification requires the FastAPI backend URL.');
+      }
 
-      const loginResponse = await fetch(`${API_URL}/api/auth/google`, {
+      const loginResponse = await fetch(`${apiBase}/api/auth/google`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id_token: idToken }),
       });
 
-      if (loginResponse.ok) {
-        const data = await loginResponse.json();
-        localStorage.setItem('access_token', data.access_token);
-        if (data.user?.full_name) {
-          localStorage.setItem('verified_name', data.user.full_name);
-        }
-        if (data.user?.email) {
-          localStorage.setItem('user_email', data.user.email);
-        }
-        router.push(getDestination());
-      } else {
-        const errJson = await loginResponse.json().catch(() => ({}));
-        throw new Error(errJson.detail || 'Failed to sign up with Google.');
+      const payload = await loginResponse.json().catch(() => null);
+      if (!loginResponse.ok) {
+        throw new Error(extractApiError(payload, loginResponse.status, 'Failed to sign up with Google.'));
       }
+
+      persistAuthSession(payload);
+      router.push(getDestination());
     } catch (err) {
-      console.error(err);
-      setError(err instanceof Error ? err.message : 'Google sign-up failed. Please try again.');
+      setError(formatFirebaseAuthError(err));
     } finally {
       setMethod(null);
     }
@@ -193,7 +256,7 @@ export default function SignupPage() {
               </div>
             </div>
 
-            <form className="space-y-4" onSubmit={handleSubmit}>
+            <form className="space-y-4" noValidate onSubmit={handleSubmit}>
               <FormField label="Full Name" htmlFor="full_name" required>
                 <Input
                   id="full_name"
@@ -220,7 +283,7 @@ export default function SignupPage() {
                 />
               </FormField>
 
-              <FormField label="Password" htmlFor="password" hint="Use at least 8 characters." required>
+              <FormField label="Password" htmlFor="password" hint="Use 8–72 characters." required>
                 <Input
                   id="password"
                   name="password"
@@ -239,6 +302,30 @@ export default function SignupPage() {
                       className="grid size-9 cursor-pointer place-items-center rounded-md text-[#64748B] hover:bg-[#F5F7FA] hover:text-[#092645]"
                     >
                       {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                    </button>
+                  }
+                />
+              </FormField>
+
+              <FormField label="Confirm Password" htmlFor="confirm_password" required>
+                <Input
+                  id="confirm_password"
+                  name="confirm_password"
+                  type={showConfirm ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  required
+                  minLength={8}
+                  value={formData.confirm_password}
+                  onChange={handleChange}
+                  placeholder="Re-enter your password"
+                  trailingElement={
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirm((prev) => !prev)}
+                      aria-label={showConfirm ? 'Hide confirmation password' : 'Show confirmation password'}
+                      className="grid size-9 cursor-pointer place-items-center rounded-md text-[#64748B] hover:bg-[#F5F7FA] hover:text-[#092645]"
+                    >
+                      {showConfirm ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                     </button>
                   }
                 />
