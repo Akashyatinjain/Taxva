@@ -16,7 +16,6 @@
     "@tailwindcss/postcss": "^4.3.3",
     "bcryptjs": "^3.0.3",
     "clsx": "^2.1.1",
-    "firebase": "^12.19.0",
     "framer-motion": "^13.4.0",
     "jose": "^6.3.1",
     "lucide-react": "^1.47.0",

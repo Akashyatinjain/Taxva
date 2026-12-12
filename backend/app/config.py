@@ -1,7 +1,5 @@
 import os
-from typing import Annotated
-
-from pydantic import StringConstraints, field_validator
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.core.brand import COMPANY_NAME
@@ -47,8 +45,8 @@ class Settings(BaseSettings):
     BACKEND_URL: str = os.getenv("BACKEND_URL", "http://localhost:8000")
     FRONTEND_URL: str = os.getenv("FRONTEND_URL", "http://localhost:3000")
     
-    # Firebase project ID for verifying Google login ID tokens
-    FIREBASE_PROJECT_ID: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    # OAuth web client ID used as the audience when verifying Google ID tokens.
+    GOOGLE_CLIENT_ID: str = ""
     
     @field_validator("JWT_SECRET_KEY")
     @classmethod

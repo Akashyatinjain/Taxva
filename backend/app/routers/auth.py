@@ -185,35 +185,47 @@ def login_for_access_token(request: Request, form_data: OAuth2PasswordRequestFor
     return {"access_token": access_token, "token_type": "bearer", "user": user}
 
 
+@router.get("/google/config")
+def get_google_oauth_config():
+    """Returns non-secret Google Identity Services OAuth client configuration."""
+    cid = (settings.GOOGLE_CLIENT_ID or "").strip()
+    is_valid = bool(cid and "REPLACE_ME" not in cid)
+    return {"enabled": is_valid, "client_id": cid if is_valid else None}
+
+
 @router.post("/google", response_model=schemas.Token)
 @limiter.limit("10/minute")
 def google_login(request: Request, auth_data: schemas.GoogleAuthRequest, db: Session = Depends(get_db)):
     """
-    Secure Google Login endpoint.
-    Verifies the Firebase ID token server-side before trusting any user data.
+    Verifies a Google Identity Services ID token server-side before trusting user data.
     If an unverified password stub existed for the same email, replaces the password hash
     on verified Google claim to prevent pre-account takeover.
     """
+    if not settings.GOOGLE_CLIENT_ID:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Google sign-in is not configured on the server.",
+        )
     try:
-        decoded_token = google_id_token.verify_firebase_token(
+        decoded_token = google_id_token.verify_oauth2_token(
             auth_data.id_token,
             _google_request_adapter,
-            audience=settings.FIREBASE_PROJECT_ID,
+            audience=settings.GOOGLE_CLIENT_ID,
         )
     except Exception:
-        logger.warning("Google auth failed: Firebase ID token verification failed")
+        logger.warning("Google auth failed: Google ID token verification failed")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired Google authentication token. Please try again.",
         )
 
     if (
-        decoded_token.get("iss") != f"https://securetoken.google.com/{settings.FIREBASE_PROJECT_ID}"
+        decoded_token.get("iss") not in {"accounts.google.com", "https://accounts.google.com"}
         or decoded_token.get("email_verified") is not True
     ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Google sign-in requires a verified email from the configured Firebase project.",
+            detail="Google sign-in requires a verified Google account email.",
         )
 
     raw_email = decoded_token.get("email")
@@ -267,7 +279,7 @@ def google_login(request: Request, auth_data: schemas.GoogleAuthRequest, db: Ses
         data={"sub": user.email, "tv": getattr(user, "token_version", 1)},
         expires_delta=access_token_expires,
     )
-    _record_audit(db, user.id, "auth.google_login", "firebase google")
+    _record_audit(db, user.id, "auth.google_login", "google identity services")
     return {"access_token": access_token, "token_type": "bearer", "user": user}
 
 

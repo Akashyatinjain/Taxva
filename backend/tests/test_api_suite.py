@@ -236,41 +236,44 @@ def test_auth_register_rejects_blank_full_name(client):
     assert res.status_code == 422
 
 
-def test_auth_google_login_success(client):
+def test_auth_google_login_success(client, monkeypatch):
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "test-google-client-id.apps.googleusercontent.com")
     mock_decoded_token = {
         "email": "google_user@ofstax.in",
         "name": "Google Verified User",
-        "iss": f"https://securetoken.google.com/{settings.FIREBASE_PROJECT_ID}",
+        "iss": "https://accounts.google.com",
         "email_verified": True,
     }
-    with patch("google.oauth2.id_token.verify_firebase_token", return_value=mock_decoded_token) as verify:
-        res = client.post("/api/auth/google", json={"id_token": "valid_firebase_test_token"})
+    with patch("google.oauth2.id_token.verify_oauth2_token", return_value=mock_decoded_token) as verify:
+        res = client.post("/api/auth/google", json={"id_token": "valid_google_test_token"})
         assert res.status_code == 200
         data = res.json()
         assert "access_token" in data
         assert data["token_type"] == "bearer"
-        assert verify.call_args.kwargs["audience"] == settings.FIREBASE_PROJECT_ID
+        assert verify.call_args.kwargs["audience"] == settings.GOOGLE_CLIENT_ID
 
 
-def test_firebase_project_id_is_required(monkeypatch):
-    monkeypatch.delenv("FIREBASE_PROJECT_ID")
-    with pytest.raises(ValidationError, match="FIREBASE_PROJECT_ID"):
-        Settings(_env_file=None)
+def test_auth_google_login_returns_503_when_client_id_unconfigured(client, monkeypatch):
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "")
+    res = client.post("/api/auth/google", json={"id_token": "any_google_token"})
+    assert res.status_code == 503
 
 
 @pytest.mark.parametrize(("issuer", "email_verified"), [
-    ("https://securetoken.google.com/firebase-test-project", False),
-    ("https://securetoken.google.com/other-project", True),
+    ("https://accounts.google.com", False),
+    ("https://evil-issuer.example.com", True),
 ])
-def test_auth_google_login_rejects_untrusted_claims(client, auth_user, issuer, email_verified):
+def test_auth_google_login_rejects_untrusted_claims(client, auth_user, monkeypatch, issuer, email_verified):
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "test-google-client-id.apps.googleusercontent.com")
     claims = {"email": auth_user.email, "iss": issuer, "email_verified": email_verified}
-    with patch("google.oauth2.id_token.verify_firebase_token", return_value=claims):
-        res = client.post("/api/auth/google", json={"id_token": "firebase_test_token"})
+    with patch("google.oauth2.id_token.verify_oauth2_token", return_value=claims):
+        res = client.post("/api/auth/google", json={"id_token": "google_test_token"})
     assert res.status_code == 401
 
 
-def test_auth_google_login_invalid_token(client):
-    with patch("google.oauth2.id_token.verify_firebase_token", side_effect=Exception("Expired token")):
+def test_auth_google_login_invalid_token(client, monkeypatch):
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "test-google-client-id.apps.googleusercontent.com")
+    with patch("google.oauth2.id_token.verify_oauth2_token", side_effect=Exception("Expired token")):
         res = client.post("/api/auth/google", json={"id_token": "expired_token_123"})
         assert res.status_code == 401
         assert "invalid or expired google" in res.json()["detail"].lower()

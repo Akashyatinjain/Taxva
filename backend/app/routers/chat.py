@@ -225,10 +225,10 @@ def _run_deterministic_tools(query: str, ctx: Dict[str, Any], assessment_year: s
     tool_out: Dict[str, Any] = {
         "tool_used": "tax_engine.compute_regimes",
         "baseline": {
-            "recommended_regime": baseline["recommendation"],
+            "recommended_regime": baseline["recommendation"]["regime"],
             "old_tax": baseline["old_regime"]["total_tax"],
             "new_tax": baseline["new_regime"]["total_tax"],
-            "savings": baseline["savings"],
+            "savings": baseline["recommendation"]["savings"],
         },
     }
 
@@ -261,7 +261,7 @@ def _run_deterministic_tools(query: str, ctx: Dict[str, Any], assessment_year: s
                 employer_nps_80ccd2=nps2,
                 residential_status=residential_status,
             )
-            active_regime = str(ctx.get("selected_regime") or baseline["recommendation"])
+            active_regime = str(ctx.get("selected_regime") or baseline["recommendation"]["regime"])
             base_tax = baseline["old_regime"]["total_tax"] if active_regime == "old" else baseline["new_regime"]["total_tax"]
             sim_tax = simulated["old_regime"]["total_tax"] if active_regime == "old" else simulated["new_regime"]["total_tax"]
             old_delta = round(baseline["old_regime"]["total_tax"] - simulated["old_regime"]["total_tax"], 2)

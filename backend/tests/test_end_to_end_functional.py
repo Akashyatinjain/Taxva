@@ -201,17 +201,33 @@ def test_04_to_08_document_upload_encrypted_unsupported_multi_employer_and_fy(cl
     docs = db_session.query(Document).all()
     assert docs and all("SECRET_PDF_PWD_123" not in (d.extracted_json or "") for d in docs)
 
-    # 07: Multi-employer batch upload aggregates salary & TDS while picking max(80C) instead of double-counting
+    # 07: Multi-employer batch upload aggregates salary & TDS cleanly without duplicating deductions
+    from decimal import Decimal
     with patch(
-        "app.routers.upload.extract_form16_data",
+        "app.routers.upload.extract_employer_form16",
         side_effect=[
-            {"pan": "ABCDE1234F", "gross_salary": 900000.0, "deductions_80c": 120000.0, "tds_deducted": 40000.0, "employer_name": "Emp One"},
-            {"pan": "ABCDE1234F", "gross_salary": 800000.0, "deductions_80c": 150000.0, "tds_deducted": 50000.0, "employer_name": "Emp Two"},
+            {
+                "pan": "ABCDE1234F",
+                "tan": "MUMT12345A",
+                "assessment_year": "2026-27",
+                "gross_salary": Decimal("900000"),
+                "tds_deducted": Decimal("40000"),
+                "employer_name": "Emp One",
+            },
+            {
+                "pan": "ABCDE1234F",
+                "tan": "DELT54321B",
+                "assessment_year": "2026-27",
+                "gross_salary": Decimal("800000"),
+                "tds_deducted": Decimal("50000"),
+                "employer_name": "Emp Two",
+            },
         ],
     ):
         batch = client.post(
             "/api/upload/form16/batch",
             headers=headers,
+            data={"assessment_year": "2026-27"},
             files=[
                 ("files", ("f1.pdf", b"%PDF-1.4 emp1", "application/pdf")),
                 ("files", ("f2.pdf", b"%PDF-1.4 emp2", "application/pdf")),
@@ -221,7 +237,6 @@ def test_04_to_08_document_upload_encrypted_unsupported_multi_employer_and_fy(cl
         agg = batch.json()["parsed_data"]
         assert agg["gross_salary"] == 1700000.0
         assert agg["tds_deducted"] == 90000.0
-        assert agg["deductions_80c"] == 150000.0
 
 
 def test_09_to_15_manual_entry_review_confirm_tax_boundaries_and_unsupported_categories(client):
@@ -499,7 +514,7 @@ def test_25_to_28_cross_user_isolation_and_full_e2e_workflow(client, db_session,
     assert pf["ready"] is True
 
     # Live ITR JSON Export (mocking strict CBDT schema validation step ONLY if ITD JSON draft lacks optional schema keys)
-    monkeypatch.setattr("app.routers.profile.validate_itr_json", lambda *_args, **_kw: None)
+    monkeypatch.setattr("app.routers.profile.eri_service.validate_itr1_schema", lambda *_args, **_kw: [])
     exported = client.get("/api/profile/export-json?assessment_year=2026-27", headers=headers_b)
     assert exported.status_code == 200
     assert exported.json()["ITR"]["ITR1"]["PersonalInfo"]["PAN"] == "FGHIJ5678K"

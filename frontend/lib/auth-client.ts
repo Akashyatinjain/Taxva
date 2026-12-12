@@ -90,42 +90,6 @@ export function extractApiError(payload: unknown, status: number, fallback: stri
   return fallback;
 }
 
-export function isFirebaseClientConfigured(): boolean {
-  const requiredConfig = [
-    process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-    process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-    process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
-  ];
-  return requiredConfig.every((value) => Boolean(value?.trim()) && !value.includes('REPLACE_ME'));
-}
-
-export function formatFirebaseAuthError(err: unknown): string {
-  if (err && typeof err === 'object' && 'code' in err && typeof (err as { code?: unknown }).code === 'string') {
-    const code = (err as { code: string }).code;
-    switch (code) {
-      case 'auth/popup-closed-by-user':
-      case 'auth/cancelled-popup-request':
-        return 'Google sign-in popup was closed before completing.';
-      case 'auth/popup-blocked':
-        return 'Your browser blocked the Google sign-in popup. Please allow popups for this site or use email login.';
-      case 'auth/api-key-not-valid':
-      case 'auth/invalid-api-key':
-      case 'auth/configuration-not-found':
-        return 'Google sign-in is not configured in this environment. Sign in with email and password instead.';
-      case 'auth/operation-not-allowed':
-        return 'Google sign-in is disabled for this Firebase project. Enable the Google provider in Firebase Authentication settings.';
-      case 'auth/unauthorized-domain':
-        return 'This domain is not authorized for Google sign-in. Use email and password or authorize the domain in Firebase.';
-      case 'auth/network-request-failed':
-        return 'Network error while contacting Google authentication. Check your internet connection.';
-      default:
-        break;
-    }
-  }
-  return err instanceof Error ? err.message : 'Google sign-in failed. Please try again.';
-}
-
 /**
  * Sends an auth request to the configured API base URL, falling back to same-origin Prisma
  * Next.js route handlers only if the configured external backend is unreachable (network error).

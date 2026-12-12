@@ -14,7 +14,7 @@ services:
         sync: false  # You'll set this manually in Render dashboard
       - key: JWT_SECRET_KEY
         generateValue: true  # Render auto-generates a random secret
-      - key: FIREBASE_PROJECT_ID
+      - key: GOOGLE_CLIENT_ID
         sync: false
       - key: PAYU_KEY
         sync: false
@@ -44,19 +44,7 @@ services:
           name: taxation-api
           type: web
           envVarKey: RENDER_EXTERNAL_URL
-      - key: NEXT_PUBLIC_FIREBASE_API_KEY
-        sync: false
-      - key: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
-        sync: false
-      - key: NEXT_PUBLIC_FIREBASE_PROJECT_ID
-        sync: false
-      - key: NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
-        sync: false
-      - key: NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
-        sync: false
-      - key: NEXT_PUBLIC_FIREBASE_APP_ID
-        sync: false
-      - key: NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID
+      - key: NEXT_PUBLIC_GOOGLE_CLIENT_ID
         sync: false
 
 databases:

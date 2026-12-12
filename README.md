@@ -31,7 +31,7 @@ TAXVA is a modern, highly-automated tax filing and optimization platform designe
 
 ## 🛠️ Tech Stack
 
-*   **Frontend:** Next.js 16 (App Router), React, Tailwind CSS, Framer Motion, Firebase Auth (Google Login).
+*   **Frontend:** Next.js 16 (App Router), React, Tailwind CSS, Framer Motion, Google Identity Services.
 *   **Backend:** FastAPI (Python), SQLAlchemy, SQLite/PostgreSQL, PyJWT.
 *   **Deployment:** Vercel (Frontend), Render (Backend).
 
@@ -45,7 +45,7 @@ source venv/Scripts/activate  # On Windows
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
-Copy `backend/.env.example` to `backend/.env` and configure `JWT_SECRET_KEY` and `FIREBASE_PROJECT_ID` before starting the backend. Use the same Firebase project ID as the frontend. Set `GEMINI_API_KEY`, `EXTERNAL_API_KEY`, and `EXTERNAL_API_SECRET` for the integrations you use.
+Copy `backend/.env.example` to `backend/.env` and configure `JWT_SECRET_KEY` and `GOOGLE_CLIENT_ID` before starting the backend. Set the same Google OAuth Web Client ID as the frontend NEXT_PUBLIC_GOOGLE_CLIENT_ID. Set `GEMINI_API_KEY`, `EXTERNAL_API_KEY`, and `EXTERNAL_API_SECRET` for the integrations you use.
 
 To enable PayU checkout, set `PAYU_KEY` and `PAYU_SALT` in the backend environment. On a deployment, set `BACKEND_URL` and `FRONTEND_URL` to the public HTTPS origins for the API and app.
 

@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 const sections = [
   {
     title: '1. Account & Authentication Data',
-    body: `When you register or sign in with Google via Firebase Authentication, ${COMPANY_NAME} stores your name and email address to manage your authenticated preparation session.`,
+    body: `When you register or sign in with Google, ${COMPANY_NAME} stores your name and email address to manage your authenticated preparation session.`,
   },
   {
     title: '2. Form 16 & Tax Profile Figures',

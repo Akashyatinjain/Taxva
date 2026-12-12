@@ -26,7 +26,7 @@ TAXVA is an AI-first tax filing and optimization platform designed to replace co
 *   **Document Parsing:** `pdfplumber` (extracts raw text from Form 16 PDFs, which is then passed to Gemini for intelligent extraction)
 
 ### External Integrations & APIs
-*   **Authentication (Social):** Firebase Authentication (Google OAuth)
+*   **Authentication (Social):** Google Identity Services (Google OAuth)
 *   **Identity Verification:** Cashfree / Setu APIs (Used for Live PAN Verification)
 *   **Tax Filing (ERI):** Sandbox ERI APIs (Handles Aadhaar OTP generation, Form 26AS/AIS prefill fetching, and JSON payload submission to the Income Tax Department)
 
@@ -36,7 +36,7 @@ TAXVA is an AI-first tax filing and optimization platform designed to replace co
 
 ### A. Authentication Flow
 1.  **Email/Password:** User registers. Backend hashes password via `bcrypt` and stores it. Returns a JWT access token.
-2.  **Google Login:** Handled on the frontend via Firebase `signInWithPopup`. Once authenticated by Google, a shadow account is created in the local SQLite DB to sync the user state, returning a JWT token for backend API access.
+2.  **Google Login:** The frontend uses Google Identity Services to receive a Google ID token. The backend verifies the token against the configured OAuth Web Client ID, creates or retrieves the user, and returns the app's JWT for API access.
 3.  **Security:** All protected backend routes use `Depends(get_current_user)` to validate the Bearer JWT token.
 
 ### B. The "Trust & Transact" Onboarding Funnel

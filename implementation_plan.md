@@ -30,7 +30,7 @@ We need to get the repository "AWS-ready". This means containerizing the fronten
 
 ### Environment Configuration
 #### [NEW] [.env.production.example](file:///c:/jeee%20main/OFS%20TAXATION/.env.production.example)
-- Create a template file for the production environment variables needed on AWS (Gemini API keys, Firebase config, Backend URLs).
+- Create a template file for the production environment variables needed on AWS (Gemini API keys, Google OAuth client ID, Backend URLs).
 
 ## Verification Plan
 
