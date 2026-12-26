@@ -17,6 +17,8 @@ packaging
 passlib
 pdfminer.six
 pdfplumber
+pypdfium2
+pytesseract
 pillow
 pydantic
 pydantic-settings

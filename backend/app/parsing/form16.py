@@ -2,6 +2,7 @@ import os
 import re
 import json
 import logging
+import shutil
 from typing import Dict, Any, Tuple, Optional, List
 import google.generativeai as genai
 from pdfminer.high_level import extract_text as pdfminer_extract_text
@@ -11,6 +12,40 @@ from app.config import settings
 from app.core.security import mask_sensitive_text
 
 logger = logging.getLogger(__name__)
+
+
+def _extract_scanned_pdf_text(pdf_path: str, password: Optional[str] = None) -> str:
+    """OCR image-only PDFs when the backend has Tesseract available."""
+    if not shutil.which("tesseract"):
+        return ""
+
+    try:
+        import pypdfium2
+        import pytesseract
+
+        pages_text: List[str] = []
+        document = pypdfium2.PdfDocument(pdf_path, password=password or None)
+        try:
+            for page_index in range(len(document)):
+                page = document[page_index]
+                try:
+                    bitmap = page.render(scale=2.5)
+                    image = bitmap.to_pil()
+                    try:
+                        page_text = pytesseract.image_to_string(image, config="--psm 6")
+                        if page_text and page_text.strip():
+                            pages_text.append(page_text.strip())
+                    finally:
+                        image.close()
+                        bitmap.close()
+                finally:
+                    page.close()
+        finally:
+            document.close()
+        return "\n\n".join(pages_text)
+    except Exception as exc:
+        logger.warning("OCR extraction failed (%s).", type(exc).__name__)
+        return ""
 
 # Initialize Gemini if key exists (use current valid Gemini Flash model with fallback)
 gemini_model = None
@@ -36,7 +71,7 @@ def extract_raw_text_from_pdf(pdf_path: str, password: Optional[str] = None) -> 
     # 1. Primary: pdfminer across full document
     try:
         text = pdfminer_extract_text(pdf_path, password=pwd)
-        if text and len(text.strip()) > 30:
+        if text and len(text.strip()) > 120:
             return text.strip(), None
     except (PDFPasswordIncorrect, PDFEncryptionError):
         logger.warning("Uploaded PDF requires a valid password.")
@@ -56,7 +91,7 @@ def extract_raw_text_from_pdf(pdf_path: str, password: Optional[str] = None) -> 
                 if pt:
                     pages_text.append(pt)
             text = "\n".join(pages_text)
-            if text and len(text.strip()) > 30:
+            if text and len(text.strip()) > 120:
                 return text.strip(), None
     except Exception as e:
         err_msg = str(e).lower()
@@ -64,7 +99,13 @@ def extract_raw_text_from_pdf(pdf_path: str, password: Optional[str] = None) -> 
             return "", ("incorrect_password" if password else "password_protected")
         logger.warning("pdfplumber extraction failed (%s).", type(e).__name__)
 
-    return text.strip(), None
+    text = text.strip()
+    if len(text) < 120:
+        ocr_text = _extract_scanned_pdf_text(pdf_path, password=password)
+        if len(ocr_text.strip()) > len(text):
+            text = ocr_text.strip()
+
+    return text, None
 
 
 def parse_inr_amount(text_snippet: Any) -> float:
