@@ -69,7 +69,7 @@ export async function estimatePublicTax(inputs: Record<string, number | string>)
   if (!response.ok || !data) {
     throw new Error(extractApiError(data, response.status, 'Unable to calculate the estimate. Check your inputs and try again.'));
   }
-  return data;
+  return { ...data, warnings: Array.isArray(data.warnings) ? data.warnings : [] };
 }
 
 export function useTaxEstimate(assessmentYearOverride?: string) {
@@ -94,7 +94,8 @@ export function useTaxEstimate(assessmentYearOverride?: string) {
           const data = await res.json().catch(() => null);
           throw new Error(extractApiError(data, res.status, 'Unable to calculate your tax estimate.'));
         }
-        const result: TaxEstimate = await res.json();
+        const raw: TaxEstimate = await res.json();
+        const result: TaxEstimate = { ...raw, warnings: Array.isArray(raw?.warnings) ? raw.warnings : [] };
         if (!controller.signal.aborted) setResponse({ request, key: requestKey, result });
       } catch (error) {
         if (!controller.signal.aborted) {

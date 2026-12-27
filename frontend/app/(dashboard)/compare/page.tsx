@@ -115,9 +115,9 @@ export default function ComparePage() {
         </div>
       ) : (
         <>
-          {result.warnings.length > 0 && (
+          {(result.warnings ?? []).length > 0 && (
             <div className="space-y-2">
-              {result.warnings.map((warning) => (
+              {(result.warnings ?? []).map((warning) => (
                 <Alert key={warning} variant="warning">
                   {warning}
                 </Alert>

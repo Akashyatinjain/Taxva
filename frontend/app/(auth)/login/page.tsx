@@ -270,7 +270,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => setRecoveryOpen((prev) => !prev)}
-                className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-[#475569] hover:text-[#092645] hover:underline"
+                className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 text-xs font-semibold text-[#475569] hover:text-[#092645] hover:underline"
               >
                 <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Forgot password or trouble signing in?</span>

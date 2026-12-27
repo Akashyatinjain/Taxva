@@ -181,7 +181,7 @@ export default function TaxCalculatorPage() {
                     </table>
                   </div>
 
-                  {result.warnings.map((warning) => (
+                  {(result.warnings ?? []).map((warning) => (
                     <Alert key={warning} variant="warning">{warning}</Alert>
                   ))}
 

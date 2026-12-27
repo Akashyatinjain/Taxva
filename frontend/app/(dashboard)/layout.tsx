@@ -81,7 +81,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pathname = usePathname();
   const router = useRouter();
 
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileOpenPath, setMobileOpenPath] = useState<string | null>(null);
+  const mobileOpen = mobileOpenPath === pathname;
+  const setMobileOpen = (next: boolean | ((prev: boolean) => boolean)) => {
+    const val = typeof next === 'function' ? next(mobileOpen) : next;
+    setMobileOpenPath(val ? pathname : null);
+  };
   const [collapsed, setCollapsed] = useState(false);
   const [selectedAy, setSelectedAy] = useSelectedAssessmentYear();
   const storedAcctName = useStorageItem('account_name');
@@ -100,9 +105,24 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const userEmail = apiEmail ?? storedEmail;
   const userPan = workflow?.pan || apiPan || storedPan;
 
-  const [filingMenuOpen, setFilingMenuOpen] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
-  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [filingMenuPath, setFilingMenuPath] = useState<string | null>(null);
+  const [notifPath, setNotifPath] = useState<string | null>(null);
+  const [userMenuPath, setUserMenuPath] = useState<string | null>(null);
+  const filingMenuOpen = filingMenuPath === pathname;
+  const notifOpen = notifPath === pathname;
+  const userMenuOpen = userMenuPath === pathname;
+  const setFilingMenuOpen = (next: boolean | ((prev: boolean) => boolean)) => {
+    const val = typeof next === 'function' ? next(filingMenuOpen) : next;
+    setFilingMenuPath(val ? pathname : null);
+  };
+  const setNotifOpen = (next: boolean | ((prev: boolean) => boolean)) => {
+    const val = typeof next === 'function' ? next(notifOpen) : next;
+    setNotifPath(val ? pathname : null);
+  };
+  const setUserMenuOpen = (next: boolean | ((prev: boolean) => boolean)) => {
+    const val = typeof next === 'function' ? next(userMenuOpen) : next;
+    setUserMenuPath(val ? pathname : null);
+  };
 
   const headerMenusRef = useRef<HTMLDivElement>(null);
 
@@ -163,13 +183,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [pathname, router, selectedAy]);
 
   useEffect(() => {
-    setMobileOpen(false);
-    setFilingMenuOpen(false);
-    setNotifOpen(false);
-    setUserMenuOpen(false);
-  }, [pathname]);
-
-  useEffect(() => {
     if (!mobileOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -180,9 +193,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   useEffect(() => {
     const closeAll = () => {
-      setFilingMenuOpen(false);
-      setNotifOpen(false);
-      setUserMenuOpen(false);
+      setFilingMenuPath(null);
+      setNotifPath(null);
+      setUserMenuPath(null);
     };
     const onOutside = (e: MouseEvent) => {
       if (headerMenusRef.current && !headerMenusRef.current.contains(e.target as Node)) {
@@ -192,7 +205,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     const onEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         closeAll();
-        setMobileOpen(false);
+        setMobileOpenPath(null);
       }
     };
     document.addEventListener('mousedown', onOutside);

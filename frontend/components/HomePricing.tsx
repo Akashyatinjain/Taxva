@@ -84,7 +84,7 @@ export function HomePricing() {
           </div>
           <Link
             href="/pricing"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#092645] underline-offset-4 hover:underline"
+            className="inline-flex min-h-[38px] items-center gap-1.5 self-start text-sm font-semibold text-[#092645] underline-offset-4 hover:underline md:self-auto"
           >
             <span>Use interactive plan finder</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />

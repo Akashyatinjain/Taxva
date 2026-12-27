@@ -66,16 +66,22 @@ const primaryLinks = [
 
 export function PublicHeader() {
   const pathname = usePathname();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [servicesOpen, setServicesOpen] = useState(false);
+  const [menuPath, setMenuPath] = useState<string | null>(null);
+  const [servicesPath, setServicesPath] = useState<string | null>(null);
   const [mobileServicesOpen, setMobileServicesOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    setMenuOpen(false);
-    setServicesOpen(false);
-  }, [pathname]);
+  const menuOpen = menuPath === pathname;
+  const servicesOpen = servicesPath === pathname;
+  const setMenuOpen = (next: boolean | ((prev: boolean) => boolean)) => {
+    const val = typeof next === 'function' ? next(menuOpen) : next;
+    setMenuPath(val ? pathname : null);
+  };
+  const setServicesOpen = (next: boolean | ((prev: boolean) => boolean)) => {
+    const val = typeof next === 'function' ? next(servicesOpen) : next;
+    setServicesPath(val ? pathname : null);
+  };
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -89,14 +95,14 @@ export function PublicHeader() {
   useEffect(() => {
     const handleOutsideClick = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setServicesOpen(false);
+        setServicesPath(null);
       }
     };
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setServicesOpen(false);
+        setServicesPath(null);
         if (menuOpen) {
-          setMenuOpen(false);
+          setMenuPath(null);
           menuButtonRef.current?.focus();
         }
       }

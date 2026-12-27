@@ -566,7 +566,7 @@ export default function TaxSummaryReviewPage() {
         <button
           type="button"
           onClick={openEditModal}
-          className="shrink-0 cursor-pointer self-start text-xs font-bold text-[#092645] underline-offset-4 hover:underline sm:self-auto"
+          className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center self-start text-xs font-bold text-[#092645] underline-offset-4 hover:underline sm:self-auto"
         >
           Edit Details →
         </button>
@@ -638,7 +638,7 @@ export default function TaxSummaryReviewPage() {
                   type="button"
                   onClick={() => setSelectedRegime(regime)}
                   aria-pressed={selectedRegime === regime}
-                  className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-bold transition-colors ${
+                  className={`min-h-[36px] cursor-pointer rounded-md px-3 py-1.5 text-xs font-bold transition-colors ${
                     selectedRegime === regime
                       ? 'bg-[#F58220] text-[#092645]'
                       : 'text-slate-200 hover:text-white'
@@ -660,7 +660,7 @@ export default function TaxSummaryReviewPage() {
               </div>
             ) : null}
 
-            {result?.warnings.map((warning) => (
+            {(result?.warnings ?? []).map((warning) => (
               <Alert key={warning} variant="warning">
                 {warning}
               </Alert>
@@ -739,7 +739,7 @@ export default function TaxSummaryReviewPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] bg-[#F5F7FA] px-6 py-3.5 text-xs">
             <span className="text-[#475569]">Questions about a section or exemption?</span>
-            <Link href="/chat" className="font-semibold text-[#092645] underline-offset-4 hover:underline">
+            <Link href="/chat" className="inline-flex min-h-[36px] items-center font-semibold text-[#092645] underline-offset-4 hover:underline">
               Ask AI Tax Studio →
             </Link>
           </div>

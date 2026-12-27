@@ -477,7 +477,7 @@ export default function LandingPage() {
                   </div>
                   <Link
                     href={href}
-                    className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[#092645] hover:underline"
+                    className="mt-3 inline-flex min-h-[38px] items-center gap-1 self-start text-xs font-semibold text-[#092645] hover:underline"
                   >
                     <span>Open step</span>
                     <ArrowRight className="h-3.5 w-3.5 text-[#F58220]" aria-hidden="true" />
