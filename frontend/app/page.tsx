@@ -210,7 +210,7 @@ export default function LandingPage() {
 
               <h1
                 id="home-title"
-                className="mt-5 font-heading text-4xl leading-[1.08] font-extrabold tracking-tight text-[#092645] sm:text-5xl lg:text-[52px]"
+                className="hero-title mt-5 text-[#092645]"
               >
                 Simplifying Taxes.{' '}
                 <span className="text-[#153B60]">Empowering Your Future.</span>
@@ -273,7 +273,7 @@ export default function LandingPage() {
 
                 <div className="space-y-4 p-5 sm:p-6">
                   {/* Step Progress Strip */}
-                  <div className="grid grid-cols-4 gap-1.5 text-center text-[11px] font-semibold">
+                  <div className="grid grid-cols-2 gap-1.5 text-center text-[11px] font-semibold sm:grid-cols-4">
                     {[
                       { label: '1. Form 16', state: 'done' },
                       { label: '2. Review', state: 'done' },
@@ -301,7 +301,7 @@ export default function LandingPage() {
                       <span className="text-xs font-bold text-[#092645]">Document Processing Summary</span>
                       <span className="badge badge-success">Form 16 PDF Read</span>
                     </div>
-                    <div className="mt-3 grid grid-cols-3 gap-3 text-xs">
+                    <div className="mt-3 grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-3 sm:gap-3">
                       <div className="rounded-md border border-[#E2E8F0] bg-white p-2.5">
                         <span className="block text-[11px] text-[#64748B]">Gross Salary</span>
                         <span className="mt-0.5 block font-heading text-sm font-bold text-[#092645] tabular-nums">
@@ -390,7 +390,7 @@ export default function LandingPage() {
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
               <span className="badge badge-navy">Services &amp; Capabilities</span>
-              <h2 id="services-title" className="mt-3 font-heading text-3xl font-extrabold tracking-tight text-[#092645] sm:text-4xl">
+              <h2 id="services-title" className="section-title mt-3 text-[#092645]">
                 Complete tax preparation and compliance tools
               </h2>
               <p className="mt-3 text-base text-[#475569]">
@@ -434,7 +434,7 @@ export default function LandingPage() {
                     <li key={topic}>
                       <a
                         href={serviceInquiryHref(topic)}
-                        className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-semibold text-[#092645] transition-colors hover:border-[#092645]"
+                        className="inline-flex min-h-[38px] items-center gap-1 rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#092645] transition-colors hover:border-[#092645]"
                       >
                         <span>{topic}</span>
                         <ArrowUpRight className="h-3.5 w-3.5 text-[#64748B]" aria-hidden="true" />
@@ -452,7 +452,7 @@ export default function LandingPage() {
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
               <span className="badge badge-orange">Filing Journey</span>
-              <h2 id="steps-title" className="mt-3 font-heading text-3xl font-extrabold tracking-tight text-[#092645] sm:text-4xl">
+              <h2 id="steps-title" className="section-title mt-3 text-[#092645]">
                 How {BRAND_NAME} works in five clear steps
               </h2>
               <p className="mt-3 text-base text-[#475569]">
@@ -493,7 +493,7 @@ export default function LandingPage() {
           <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:items-start lg:px-8">
             <div className="lg:col-span-5">
               <span className="badge badge-navy">Why {BRAND_NAME}</span>
-              <h2 id="why-title" className="mt-3 font-heading text-3xl font-extrabold tracking-tight text-[#092645] sm:text-4xl">
+              <h2 id="why-title" className="section-title mt-3 text-[#092645]">
                 Designed like institutional finance software, not a form maze
               </h2>
               <p className="mt-4 text-base leading-relaxed text-[#475569]">
@@ -510,7 +510,7 @@ export default function LandingPage() {
             </div>
 
             <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white lg:col-span-7">
-              <div className="grid grid-cols-12 border-b border-[#E2E8F0] bg-[#F5F7FA] px-5 py-3 text-xs font-bold uppercase tracking-wider text-[#475569]">
+              <div className="hidden grid-cols-12 border-b border-[#E2E8F0] bg-[#F5F7FA] px-5 py-3 text-xs font-bold uppercase tracking-wider text-[#475569] sm:grid">
                 <div className="col-span-3">Capability</div>
                 <div className="col-span-4">Manual Process</div>
                 <div className="col-span-5 text-[#092645]">{BRAND_NAME} Platform</div>
@@ -577,7 +577,7 @@ export default function LandingPage() {
           <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
             <div className="text-center">
               <span className="badge badge-navy">Frequently Asked Questions</span>
-              <h2 id="faq-title" className="mt-3 font-heading text-3xl font-extrabold tracking-tight text-[#092645] sm:text-4xl">
+              <h2 id="faq-title" className="section-title mt-3 text-[#092645]">
                 Clarity on filing, regimes, and data handling
               </h2>
             </div>
@@ -591,7 +591,7 @@ export default function LandingPage() {
         <section aria-labelledby="final-cta-title" className="bg-[#092645] py-14 text-white lg:py-16">
           <div className="mx-auto flex max-w-7xl flex-col justify-between gap-8 px-4 sm:px-6 lg:flex-row lg:items-center lg:px-8">
             <div className="max-w-2xl">
-              <h2 id="final-cta-title" className="font-heading text-3xl font-extrabold tracking-tight sm:text-4xl">
+              <h2 id="final-cta-title" className="section-title">
                 Ready to prepare your return with confidence?
               </h2>
               <p className="mt-3 text-base text-slate-300">

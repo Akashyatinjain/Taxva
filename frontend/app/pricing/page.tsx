@@ -96,7 +96,7 @@ export default function PricingPage() {
         <section className="border-b border-[#E2E8F0] bg-[#F5F7FA] py-12 sm:py-16">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <Badge variant="orange">Filing Plans &amp; Pricing</Badge>
-            <h1 className="mt-3 font-heading text-3xl font-extrabold tracking-tight text-[#092645] sm:text-5xl">
+            <h1 className="hero-title mt-3 text-[#092645]">
               Clear pricing aligned with your income sources
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-relaxed text-[#475569] sm:text-lg">
@@ -173,7 +173,7 @@ export default function PricingPage() {
           </section>
 
           {/* Plan Cards */}
-          <section className="grid gap-6 md:grid-cols-3" aria-label="Compare filing plans">
+          <section className="grid gap-6 md:grid-cols-2 lg:grid-cols-3" aria-label="Compare filing plans">
             {plans.map(({ name, icon: Icon, coverage, description, price, pricingNote, features, href, action, external, highlighted }, index) => (
               <article
                 key={name}

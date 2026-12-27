@@ -403,9 +403,9 @@ export default function StartFilingWorkflowPage() {
       />
 
       <Card className="overflow-hidden">
-        <div className="grid lg:grid-cols-12">
+        <div className="grid xl:grid-cols-12">
           {/* Left Navy Guidance Panel */}
-          <div className="flex flex-col justify-between bg-[#092645] p-6 text-white sm:p-8 lg:col-span-5">
+          <div className="flex flex-col justify-between bg-[#092645] p-5 text-white sm:p-8 xl:col-span-5">
             <div className="space-y-6">
               {currentStep === 'pan_input' ? (
                 <>
@@ -481,16 +481,16 @@ export default function StartFilingWorkflowPage() {
               )}
             </div>
 
-            <div className="mt-6 flex items-center justify-between border-t border-white/15 pt-4 text-xs text-slate-300">
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-white/15 pt-4 text-xs text-slate-300">
               <span>Use OTPs only in active sessions.</span>
-              <Link href="/trust" className="font-semibold text-white underline-offset-4 hover:underline">
+              <Link href="/trust" className="inline-flex min-h-[36px] items-center font-semibold text-white underline-offset-4 hover:underline">
                 Security &amp; Privacy
               </Link>
             </div>
           </div>
 
           {/* Right Form Panel */}
-          <div className="flex flex-col justify-center p-6 sm:p-10 lg:col-span-7">
+          <div className="flex flex-col justify-center p-5 sm:p-10 xl:col-span-7">
             {currentStep === 'pan_input' && (
               <form onSubmit={handlePanSubmit} className="mx-auto w-full max-w-md space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -652,7 +652,7 @@ export default function StartFilingWorkflowPage() {
 
                 <div>
                   <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#475569]">6-Digit OTP</p>
-                  <div className="flex items-center gap-2 sm:gap-2.5">
+                  <div className="grid max-w-[330px] grid-cols-6 gap-1.5 sm:gap-2.5">
                     {itdOtp.map((digit, idx) => (
                       <input
                         key={`itd-${idx}`}
@@ -667,7 +667,7 @@ export default function StartFilingWorkflowPage() {
                         onChange={(e) => handleOtpChange(e.target.value, idx)}
                         onKeyDown={(e) => handleOtpKeyDown(e, idx)}
                         onPaste={handleOtpPaste}
-                        className="h-12 w-11 rounded-lg border border-[#E2E8F0] bg-white text-center font-mono text-lg font-bold text-[#092645] focus:border-[#092645] focus:ring-2 focus:ring-[#092645]/15 focus:outline-none sm:h-14 sm:w-12"
+                        className="h-12 w-full min-w-0 rounded-lg border border-[#E2E8F0] bg-white text-center font-mono text-lg font-bold text-[#092645] focus:border-[#092645] focus:ring-2 focus:ring-[#092645]/15 focus:outline-none sm:h-14"
                       />
                     ))}
                   </div>

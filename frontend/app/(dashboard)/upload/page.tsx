@@ -261,9 +261,9 @@ export default function UploadPage() {
         subtitle={`Upload Form 16, Form 26AS, Salary Slips, or Capital Gains PDFs for ${formatAssessmentYearLabel(selectedAy)}.`}
       />
 
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid gap-6 xl:grid-cols-12">
         {/* Document Upload Panel */}
-        <Card className="p-6 lg:col-span-7">
+        <Card className="p-5 sm:p-6 xl:col-span-7">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-4">
             <div className="flex items-center gap-3">
               <span className="grid size-10 place-items-center rounded-lg bg-[#FFF2E6] text-[#9A4A07]">
@@ -358,7 +358,7 @@ export default function UploadPage() {
               )}
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] pt-4">
-                <Link href="/review" className="text-xs font-semibold text-[#092645] underline-offset-4 hover:underline">
+                <Link href="/review" className="inline-flex min-h-[38px] items-center text-xs font-semibold text-[#092645] underline-offset-4 hover:underline">
                   Enter or edit figures manually instead
                 </Link>
                 <div className="flex flex-wrap gap-2">
@@ -382,7 +382,7 @@ export default function UploadPage() {
         </Card>
 
         {/* Government Prefill & Document Tips */}
-        <div className="flex flex-col gap-5 lg:col-span-5">
+        <div className="flex flex-col gap-5 xl:col-span-5">
           <div className="flex flex-1 flex-col justify-between rounded-xl bg-[#092645] p-6 text-white">
             <div>
               <span className="grid size-10 place-items-center rounded-lg bg-[#F58220] text-[#092645]">
@@ -401,7 +401,7 @@ export default function UploadPage() {
               </Link>
               <Link
                 href="/ais"
-                className="inline-flex w-full items-center justify-center rounded-lg border border-white/25 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10"
+                className="inline-flex min-h-[40px] w-full items-center justify-center rounded-lg border border-white/25 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10"
               >
                 Or Import Official AIS JSON / CSV
               </Link>
@@ -467,7 +467,7 @@ export default function UploadPage() {
                             type="button"
                             onClick={() => void handleDownloadDoc(doc)}
                             aria-label={`Download ${doc.filename}`}
-                            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-[#E2E8F0] text-[#092645] hover:bg-[#F5F7FA]"
+                            className="inline-flex size-9 cursor-pointer items-center justify-center rounded-md border border-[#E2E8F0] text-[#092645] hover:bg-[#F5F7FA] sm:size-8"
                           >
                             <Download className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
@@ -476,7 +476,7 @@ export default function UploadPage() {
                           type="button"
                           onClick={() => void handleDeleteDoc(doc.id)}
                           aria-label={`Delete ${doc.filename}`}
-                          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-[#E2E8F0] text-[#B91C1C] hover:bg-[#FEF2F2]"
+                          className="inline-flex size-9 cursor-pointer items-center justify-center rounded-md border border-[#E2E8F0] text-[#B91C1C] hover:bg-[#FEF2F2] sm:size-8"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>

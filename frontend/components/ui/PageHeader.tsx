@@ -35,11 +35,11 @@ export function PageHeader({ title, subtitle, breadcrumbs, actions, className }:
         </nav>
       )}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
+        <div className="min-w-0">
           <h1 className="page-title">{title}</h1>
           {subtitle && <p className="page-subtitle">{subtitle}</p>}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-3 shrink-0">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-2.5 shrink-0 sm:gap-3">{actions}</div>}
       </div>
     </div>
   );

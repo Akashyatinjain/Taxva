@@ -263,20 +263,20 @@ export default function ChatPage() {
   };
 
   return (
-    <div className="flex h-[calc(100dvh-7rem)] min-h-[540px] flex-col gap-4 pb-2">
+    <div className="flex min-h-[540px] flex-col gap-4 pb-2 lg:h-[calc(100dvh-7rem)]">
       <PageHeader
         breadcrumbs={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'AI Tax Studio' }]}
         title={`${BRAND_NAME} AI Tax Studio`}
         subtitle={`Context-aware guidance powered by TAXVA's deterministic tax engine (${formatAssessmentYearLabel(selectedAy)}).`}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             {hasDraftContext && <Badge variant="orange">Draft Context Linked (PAN Redacted)</Badge>}
             {sessions.length > 0 && (
               <Select
                 aria-label="Conversation history"
                 value={activeSessionId ? String(activeSessionId) : ''}
                 onChange={(e) => void handleSelectSession(e.target.value)}
-                className="max-w-[200px]"
+                className="w-full sm:w-auto sm:max-w-[200px]"
               >
                 <option value="">Current / New Chat</option>
                 {sessions.map((s) => (
@@ -310,7 +310,7 @@ export default function ChatPage() {
         </div>
 
         {/* Messages Log */}
-        <div role="log" aria-label="AI Tax Studio conversation" className="flex-1 space-y-4 overflow-y-auto bg-[#F5F7FA] p-4 sm:p-6">
+        <div role="log" aria-label="AI Tax Studio conversation" className="min-h-[300px] flex-1 space-y-4 overflow-y-auto bg-[#F5F7FA] p-3.5 sm:p-6">
           {messages.map((msg, idx) => (
             <div
               key={idx}
@@ -375,7 +375,7 @@ export default function ChatPage() {
                   <button
                     type="button"
                     onClick={() => copyToClipboard(msg.text, idx)}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-[#64748B] hover:bg-white hover:text-[#092645]"
+                    className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 text-[11px] font-semibold text-[#64748B] hover:bg-white hover:text-[#092645]"
                   >
                     {copiedIdx === idx ? (
                       <>
@@ -425,7 +425,7 @@ export default function ChatPage() {
                 type="button"
                 onClick={() => void handleSend(q.query)}
                 disabled={loading}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F5F7FA] px-3 py-1.5 text-xs font-semibold text-[#092645] transition-colors hover:border-[#F58220] hover:bg-[#FFF2E6] disabled:opacity-50"
+                className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F5F7FA] px-3 py-1.5 text-xs font-semibold text-[#092645] transition-colors hover:border-[#F58220] hover:bg-[#FFF2E6] disabled:opacity-50"
               >
                 <Sparkles className="h-3.5 w-3.5 text-[#F58220]" aria-hidden="true" />
                 <span>{q.title}</span>

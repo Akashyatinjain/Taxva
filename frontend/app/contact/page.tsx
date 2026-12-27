@@ -36,7 +36,7 @@ export default function ContactPage() {
         <section className="border-b border-[#E2E8F0] bg-[#092645] py-12 text-white sm:py-16">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <Badge variant="orange">Support Desk</Badge>
-            <h1 className="mt-3 font-heading text-3xl font-extrabold tracking-tight sm:text-5xl">
+            <h1 className="hero-title mt-3">
               Contact {BRAND_NAME}
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
@@ -56,7 +56,7 @@ export default function ContactPage() {
                 <p className="mt-2 text-sm leading-relaxed text-[#475569]">{description}</p>
                 <a
                   href={href}
-                  className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#092645] underline-offset-4 hover:underline"
+                  className="mt-4 inline-flex min-h-[38px] items-center gap-2 text-sm font-semibold break-all text-[#092645] underline-offset-4 hover:underline"
                 >
                   <span>{email}</span>
                   <ArrowUpRight className="h-4 w-4 text-[#F58220]" aria-hidden="true" />

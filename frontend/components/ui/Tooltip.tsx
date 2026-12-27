@@ -37,7 +37,7 @@ export function Tooltip({
         <span
           id={id}
           role="tooltip"
-          className="absolute bottom-full left-1/2 z-40 mb-2 w-60 -translate-x-1/2 rounded-lg border border-[#E2E8F0] bg-[#092645] px-3 py-2 text-xs leading-relaxed font-normal text-white shadow-lg"
+          className="fixed inset-x-4 bottom-4 z-50 rounded-lg border border-[#E2E8F0] bg-[#092645] px-3 py-2 text-xs leading-relaxed font-normal text-white shadow-lg sm:absolute sm:inset-x-auto sm:bottom-full sm:left-1/2 sm:z-40 sm:mb-2 sm:w-60 sm:-translate-x-1/2"
         >
           {content}
         </span>

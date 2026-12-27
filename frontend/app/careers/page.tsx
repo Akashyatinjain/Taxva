@@ -15,7 +15,7 @@ export default function CareersPage() {
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
         <div className="rounded-xl bg-[#092645] px-6 py-12 text-white sm:px-10 sm:py-14">
           <Badge variant="orange">Careers</Badge>
-          <h1 className="mt-3 font-heading text-3xl font-extrabold tracking-tight sm:text-5xl">
+          <h1 className="hero-title mt-3">
             Careers at {BRAND_NAME}
           </h1>
           <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">

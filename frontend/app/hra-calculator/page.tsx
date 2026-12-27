@@ -123,17 +123,17 @@ export default function HRACalculator() {
             <p className="mt-1 text-xs text-slate-300">Exemption equals the lowest of the three Section 10(13A) limits.</p>
 
             <dl className="mt-6 space-y-4">
-              <div className="flex items-center justify-between border-b border-white/15 pb-3">
+              <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-3">
                 <dt className="text-sm text-slate-300">Total HRA Received</dt>
-                <dd className="font-heading text-xl font-bold tabular-nums">{formatINR(yearlyHra)}</dd>
+                <dd className="font-heading text-lg font-bold tabular-nums sm:text-xl">{formatINR(yearlyHra)}</dd>
               </div>
-              <div className="flex items-center justify-between border-b border-white/15 pb-3">
+              <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-3">
                 <dt className="text-sm text-slate-300">Exempted HRA (Tax Free)</dt>
-                <dd className="font-heading text-xl font-bold text-[#FFA654] tabular-nums">{formatINR(exemptHra)}</dd>
+                <dd className="font-heading text-lg font-bold text-[#FFA654] tabular-nums sm:text-xl">{formatINR(exemptHra)}</dd>
               </div>
-              <div className="flex items-center justify-between pt-1">
+              <div className="flex items-center justify-between gap-3 pt-1">
                 <dt className="text-sm font-semibold text-white">Taxable HRA</dt>
-                <dd className="font-heading text-2xl font-extrabold text-white tabular-nums">{formatINR(taxableHra)}</dd>
+                <dd className="font-heading text-xl font-extrabold text-white tabular-nums sm:text-2xl">{formatINR(taxableHra)}</dd>
               </div>
             </dl>
           </div>

@@ -260,7 +260,7 @@ export default function DashboardPage() {
         </Alert>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           title="Filing Status"
           value={filingLabel}
@@ -304,9 +304,9 @@ export default function DashboardPage() {
       </div>
 
       {/* Main Split Workspace: Filing Progress + Action Cards */}
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid gap-6 xl:grid-cols-12">
         {/* Left 8 Cols: Active Return Progress Card */}
-        <Card className="flex flex-col justify-between p-6 lg:col-span-8">
+        <Card className="flex flex-col justify-between p-5 sm:p-6 xl:col-span-8">
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <Badge variant={isFiled ? 'success' : 'orange'} dot>
@@ -315,7 +315,7 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => setGuideOpen(true)}
-                className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-[#092645] hover:underline"
+                className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs font-semibold text-[#092645] hover:underline"
               >
                 <span>View 6-step checklist</span>
                 <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -368,7 +368,7 @@ export default function DashboardPage() {
                 </div>
 
                 {/* Progress Milestones (6-Step Connected Workflow) */}
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {(wfSteps.length > 0
                     ? wfSteps.map((s, idx) => ({
                         step: idx + 1,
@@ -472,7 +472,7 @@ export default function DashboardPage() {
         </Card>
 
         {/* Right 4 Cols: Expert Assist & Guide */}
-        <div className="flex flex-col gap-5 lg:col-span-4">
+        <div className="flex flex-col gap-5 xl:col-span-4">
           <div className="rounded-xl bg-[#092645] p-6 text-white">
             <div className="flex items-center gap-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#F58220] text-[#092645]">
@@ -517,7 +517,7 @@ export default function DashboardPage() {
             <button
               type="button"
               onClick={() => setGuideOpen(true)}
-              className="mt-4 inline-flex cursor-pointer items-center gap-1 text-xs font-bold text-[#092645] hover:underline"
+              className="mt-3 inline-flex min-h-[38px] cursor-pointer items-center gap-1 self-start text-xs font-bold text-[#092645] hover:underline"
             >
               <span>Open Filing Guide</span>
               <ChevronRight className="h-3.5 w-3.5 text-[#F58220]" aria-hidden="true" />

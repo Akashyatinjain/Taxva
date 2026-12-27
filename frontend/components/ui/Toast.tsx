@@ -41,7 +41,7 @@ export function Toast({
           exit={{ opacity: 0, y: 8 }}
           transition={{ duration: 0.18 }}
           className={cn(
-            'fixed right-4 bottom-4 z-50 flex max-w-sm items-center gap-3 rounded-xl border bg-white px-4 py-3 text-sm font-medium text-[#092645] shadow-lg sm:right-6 sm:bottom-6',
+            'fixed inset-x-3 bottom-4 z-50 flex items-center gap-3 rounded-xl border bg-white px-4 py-3 text-sm font-medium text-[#092645] shadow-lg sm:inset-x-auto sm:right-6 sm:bottom-6 sm:max-w-sm',
             toast.type === 'error' ? 'border-[#FECACA]' : toast.type === 'success' ? 'border-[#BBF7D0]' : 'border-[#E2E8F0]',
           )}
         >

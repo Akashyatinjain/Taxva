@@ -206,7 +206,7 @@ export default function ComparePage() {
                 <Card
                   key={regime}
                   className={cn(
-                    'flex flex-col justify-between p-6 transition-colors',
+                    'flex min-w-0 flex-col justify-between p-5 transition-colors sm:p-6',
                     isSelected ? 'border-2 border-[#092645] shadow-md' : 'border border-[#E2E8F0]',
                   )}
                 >

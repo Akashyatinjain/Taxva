@@ -204,10 +204,18 @@
   }
 
   .page-title {
-    @apply font-heading text-[26px] leading-tight font-bold tracking-tight text-[#092645] sm:text-[32px];
+    @apply font-heading text-[clamp(1.5rem,2.4vw+0.8rem,2rem)] leading-tight font-bold tracking-tight text-[#092645];
   }
 
   .page-subtitle {
     @apply mt-1.5 text-sm leading-relaxed text-[#64748B] sm:text-base;
+  }
+
+  .hero-title {
+    @apply font-heading text-[clamp(1.95rem,3.6vw+0.9rem,3.25rem)] leading-[1.08] font-extrabold tracking-tight;
+  }
+
+  .section-title {
+    @apply font-heading text-[clamp(1.625rem,2.5vw+0.8rem,2.5rem)] leading-tight font-extrabold tracking-tight;
   }
 }

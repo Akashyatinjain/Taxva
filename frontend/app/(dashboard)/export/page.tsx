@@ -425,7 +425,7 @@ export default function ExportPage() {
             </Badge>
           </div>
           {preflight.checks?.length > 0 && (
-            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
               {preflight.checks.map((chk) => (
                 <div
                   key={chk.label}
@@ -645,12 +645,12 @@ export default function ExportPage() {
             </Button>
           </div>
 
-          <dl className="mt-6 grid grid-cols-2 gap-4 rounded-xl border border-[#E2E8F0] bg-[#F5F7FA] p-5 text-sm sm:grid-cols-4">
-            <div>
+          <dl className="mt-6 grid grid-cols-1 gap-4 rounded-xl border border-[#E2E8F0] bg-[#F5F7FA] p-5 text-sm sm:grid-cols-2 md:grid-cols-4">
+            <div className="min-w-0">
               <dt className="text-xs text-[#64748B]">Taxpayer Name</dt>
-              <dd className="mt-0.5 font-bold text-[#092645]">{name}</dd>
+              <dd className="mt-0.5 truncate font-bold text-[#092645]">{name}</dd>
             </div>
-            <div>
+            <div className="min-w-0">
               <dt className="text-xs text-[#64748B]">PAN</dt>
               <dd className="mt-0.5 font-mono font-bold text-[#092645]">{pan || 'Not specified'}</dd>
             </div>
@@ -661,7 +661,7 @@ export default function ExportPage() {
             <div>
               <dt className="text-xs text-[#64748B]">Status</dt>
               <dd className="mt-0.5 flex items-center gap-1 font-bold text-[#15803D]">
-                <Check className="h-4 w-4" aria-hidden="true" />
+                <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{isSimulated ? 'Simulated' : 'e-Verified'}</span>
               </dd>
             </div>
@@ -833,7 +833,7 @@ export default function ExportPage() {
           </a>
         </div>
 
-        <form onSubmit={handleSaveManualAck} className="mt-4 grid gap-3 sm:grid-cols-3 sm:items-end">
+        <form onSubmit={handleSaveManualAck} className="mt-4 grid gap-3 md:grid-cols-3 md:items-end">
           <FormField label="ITD Acknowledgement Number" htmlFor="manual-ack">
             <Input
               id="manual-ack"

@@ -165,15 +165,31 @@ export function GoogleIdentityButton({ text, disabled = false, onCredential, onE
       };
     }
 
+    const container = containerRef.current;
+    let observer: ResizeObserver | undefined;
+    if (container && typeof ResizeObserver !== 'undefined') {
+      let lastBucket = Math.round(container.clientWidth / 24);
+      observer = new ResizeObserver((entries) => {
+        const w = entries[0]?.contentRect.width ?? 0;
+        const bucket = Math.round(w / 24);
+        if (w >= 200 && bucket !== lastBucket && window.google?.accounts?.id) {
+          lastBucket = bucket;
+          renderGoogleButton();
+        }
+      });
+      observer.observe(container);
+    }
+
     return () => {
       cancelled = true;
+      observer?.disconnect();
     };
   }, [activeClientId, text]);
 
   const notConfigured = configChecked && !isValidGoogleClientId(activeClientId);
 
   return (
-    <div className="space-y-2">
+    <div className="w-full max-w-full space-y-2 overflow-hidden">
       {notConfigured && (
         <div className="space-y-1.5">
           <button

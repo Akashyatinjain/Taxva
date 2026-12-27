@@ -111,25 +111,25 @@ export default function NPSCalculator() {
             )}
 
             <dl className="mt-6 space-y-4">
-              <div className="flex items-center justify-between border-b border-white/15 pb-3">
+              <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-3">
                 <dt className="text-sm text-slate-300">Total Invested</dt>
-                <dd className="font-heading text-xl font-bold tabular-nums">{formatINR(investedAmount)}</dd>
+                <dd className="font-heading text-lg font-bold tabular-nums sm:text-xl">{formatINR(investedAmount)}</dd>
               </div>
-              <div className="flex items-center justify-between border-b border-white/15 pb-3">
+              <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-3">
                 <dt className="text-sm text-slate-300">Estimated Gains</dt>
-                <dd className="font-heading text-xl font-bold text-[#FFA654] tabular-nums">{formatINR(estimatedReturns)}</dd>
+                <dd className="font-heading text-lg font-bold text-[#FFA654] tabular-nums sm:text-xl">{formatINR(estimatedReturns)}</dd>
               </div>
-              <div className="flex items-center justify-between border-b border-white/15 pb-3">
+              <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-3">
                 <dt className="text-sm text-slate-300">60% Tax-Free Lump Sum</dt>
-                <dd className="font-heading text-lg font-bold text-white tabular-nums">{formatINR(lumpSum60)}</dd>
+                <dd className="font-heading text-base font-bold text-white tabular-nums sm:text-lg">{formatINR(lumpSum60)}</dd>
               </div>
-              <div className="flex items-center justify-between border-b border-white/15 pb-3">
+              <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-3">
                 <dt className="text-sm text-slate-300">40% Mandatory Annuity</dt>
-                <dd className="font-heading text-lg font-bold text-slate-200 tabular-nums">{formatINR(annuity40)}</dd>
+                <dd className="font-heading text-base font-bold text-slate-200 tabular-nums sm:text-lg">{formatINR(annuity40)}</dd>
               </div>
-              <div className="flex items-center justify-between pt-1">
+              <div className="flex items-center justify-between gap-3 pt-1">
                 <dt className="text-sm font-semibold text-white">Total Pension Wealth</dt>
-                <dd className="font-heading text-2xl font-extrabold text-white tabular-nums">{formatINR(futureValue)}</dd>
+                <dd className="font-heading text-xl font-extrabold text-white tabular-nums sm:text-2xl">{formatINR(futureValue)}</dd>
               </div>
             </dl>
 

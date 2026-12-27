@@ -195,7 +195,7 @@ export default function LoginPage() {
             </p>
           </div>
 
-          <Card className="space-y-5 p-6 sm:p-7">
+          <Card className="space-y-5 p-4 sm:p-7">
             <Suspense fallback={null}>
               <StatusNotice />
             </Suspense>

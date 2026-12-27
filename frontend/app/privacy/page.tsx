@@ -38,7 +38,7 @@ export default function PrivacyPage() {
         <section className="border-b border-[#E2E8F0] bg-[#092645] py-12 text-white sm:py-14">
           <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
             <Badge variant="orange">Legal &amp; Compliance</Badge>
-            <h1 className="mt-3 font-heading text-3xl font-extrabold tracking-tight sm:text-4xl">Privacy Policy</h1>
+            <h1 className="hero-title mt-3">Privacy Policy</h1>
             <p className="mt-3 text-sm text-slate-300 sm:text-base">
               Operated by {COMPANY_NAME}.
             </p>

@@ -145,7 +145,7 @@ export default function Chatbot({ isOpen, onOpenChange }: ChatbotProps) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.98 }}
             transition={{ duration: 0.2, ease: MOTION_EASE }}
-            className="fixed inset-x-3 bottom-3 z-50 flex h-[560px] max-h-[85dvh] flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-2xl sm:right-6 sm:bottom-6 sm:left-auto sm:w-[410px]"
+            className="fixed inset-x-2 bottom-2 z-50 flex h-[min(560px,calc(100dvh-1rem))] flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-2xl sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[410px]"
           >
             {/* Header */}
             <div className="shrink-0 bg-[#092645] p-4 text-white">
@@ -245,7 +245,7 @@ export default function Chatbot({ isOpen, onOpenChange }: ChatbotProps) {
                     type="button"
                     onClick={() => handleSendMessage(q.text)}
                     disabled={isLoading}
-                    className="cursor-pointer rounded-md border border-[#E2E8F0] bg-[#F5F7FA] px-2.5 py-1.5 text-xs font-semibold text-[#092645] transition-colors hover:border-[#F58220] hover:bg-[#FFF2E6] disabled:opacity-50"
+                    className="min-h-[36px] cursor-pointer rounded-md border border-[#E2E8F0] bg-[#F5F7FA] px-2.5 py-1.5 text-xs font-semibold text-[#092645] transition-colors hover:border-[#F58220] hover:bg-[#FFF2E6] disabled:opacity-50"
                   >
                     {q.label}
                   </button>

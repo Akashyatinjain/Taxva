@@ -67,7 +67,7 @@ export default function AdvanceTaxCalculatorPage() {
         <section className="border-b border-[#E2E8F0] bg-[#092645] py-12 text-white sm:py-14">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <Badge variant="orange">Quarterly Instalment Estimator</Badge>
-            <h1 className="mt-3 font-heading text-3xl font-extrabold tracking-tight sm:text-5xl">
+            <h1 className="hero-title mt-3">
               Advance tax calculator
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
@@ -185,7 +185,7 @@ export default function AdvanceTaxCalculatorPage() {
                   )}
 
                   <a
-                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#092645] underline-offset-4 hover:underline"
+                    className="inline-flex min-h-[38px] items-center gap-1.5 text-sm font-semibold text-[#092645] underline-offset-4 hover:underline"
                     href="https://www.incometax.gov.in/iec/foportal/help/all-topics/e-filing-services/ITR1-FAQ"
                     target="_blank"
                     rel="noreferrer"

@@ -163,6 +163,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [pathname, router, selectedAy]);
 
   useEffect(() => {
+    setMobileOpen(false);
+    setFilingMenuOpen(false);
+    setNotifOpen(false);
+    setUserMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileOpen]);
+
+  useEffect(() => {
     const closeAll = () => {
       setFilingMenuOpen(false);
       setNotifOpen(false);
@@ -361,8 +377,30 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         ))}
       </nav>
 
-      {/* Account Footer */}
-      <div className="shrink-0 border-t border-[#E2E8F0] p-3">
+      {/* Account Footer + Mobile Assessment Year Switcher */}
+      <div className="shrink-0 space-y-2.5 border-t border-[#E2E8F0] p-3">
+        {isMobile && (
+          <div className="rounded-lg border border-[#E2E8F0] bg-[#F5F7FA] px-3 py-2">
+            <label htmlFor="mobile-ay-select" className="block text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+              Assessment Year
+            </label>
+            <select
+              id="mobile-ay-select"
+              value={selectedAy}
+              onChange={(e) => {
+                setSelectedAy(e.target.value);
+                notifyWorkflowUpdated();
+              }}
+              className="mt-1 h-9 w-full cursor-pointer rounded-md border border-[#E2E8F0] bg-white px-2 text-xs font-bold text-[#092645] outline-none focus:border-[#092645]"
+            >
+              {SUPPORTED_ASSESSMENT_YEARS.map((ayOption) => (
+                <option key={ayOption} value={ayOption}>
+                  AY {ayOption}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div
           className={cn(
             'flex items-center gap-3 rounded-lg border border-[#E2E8F0] bg-[#F5F7FA] p-2.5',
@@ -425,9 +463,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {/* Top Workspace Header */}
         <header
           ref={headerMenusRef}
-          className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-[#E2E8F0] bg-white px-4 sm:px-6 lg:px-8"
+          className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white px-3 sm:gap-3 sm:px-6 lg:px-8"
         >
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
@@ -437,25 +475,25 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
 
-            <div className="lg:hidden">
+            <div className="min-w-0 lg:hidden">
               <Logo size="sm" href="/dashboard" />
             </div>
 
-            {/* Breadcrumb / Page Title on Desktop */}
-            <div className="hidden items-center gap-2 text-sm lg:flex">
-              <Link href="/dashboard" className="font-medium text-[#64748B] hover:text-[#092645]">
+            {/* Breadcrumb / Page Title on Wide Desktop */}
+            <div className="hidden min-w-0 items-center gap-2 text-sm xl:flex">
+              <Link href="/dashboard" className="shrink-0 font-medium text-[#64748B] hover:text-[#092645]">
                 Workspace
               </Link>
               {pageSegment !== 'dashboard' && (
                 <>
-                  <ChevronRight className="h-4 w-4 text-[#94A3B8]" aria-hidden="true" />
-                  <span className="font-heading font-bold text-[#092645]">{currentTitle}</span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[#94A3B8]" aria-hidden="true" />
+                  <span className="truncate font-heading font-bold text-[#092645]">{currentTitle}</span>
                 </>
               )}
             </div>
 
             {/* Filing For Switcher */}
-            <div className="relative hidden sm:block">
+            <div className="relative hidden min-w-0 sm:block">
               <button
                 type="button"
                 aria-expanded={filingMenuOpen}
@@ -464,18 +502,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   setNotifOpen(false);
                   setUserMenuOpen(false);
                 }}
-                className="inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-lg border border-[#E2E8F0] bg-[#F5F7FA] px-3 py-1.5 text-xs font-medium text-[#475569] transition-colors hover:border-[#CBD5E1] hover:text-[#092645]"
+                className="inline-flex min-h-[38px] max-w-full cursor-pointer items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F5F7FA] px-2.5 py-1.5 text-xs font-medium text-[#475569] transition-colors hover:border-[#CBD5E1] hover:text-[#092645] sm:gap-2 sm:px-3"
               >
-                <span>Filing for:</span>
-                <span className="max-w-[140px] truncate font-bold text-[#092645]">{userName}</span>
+                <span className="hidden xl:inline">Filing for:</span>
+                <span className="max-w-[105px] truncate font-bold text-[#092645] xl:max-w-[140px]">{userName}</span>
                 <ChevronDown
-                  className={cn('h-3.5 w-3.5 transition-transform', filingMenuOpen && 'rotate-180')}
+                  className={cn('h-3.5 w-3.5 shrink-0 transition-transform', filingMenuOpen && 'rotate-180')}
                   aria-hidden="true"
                 />
               </button>
 
               {filingMenuOpen && (
-                <div className="absolute left-0 z-50 mt-2 w-72 rounded-xl border border-[#E2E8F0] bg-white p-2 shadow-xl">
+                <div className="fixed inset-x-3 top-[4.25rem] z-50 rounded-xl border border-[#E2E8F0] bg-white p-2 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:left-0 sm:mt-2 sm:w-72">
                   <div className="rounded-lg border border-[#F58220]/30 bg-[#FFF2E6] p-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-heading text-sm font-bold text-[#092645]">{userName}</span>
@@ -529,10 +567,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             {/* AI Studio Shortcut */}
             <Link
               href="/chat"
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#F58220]/40 bg-[#FFF2E6] px-3 py-1.5 text-xs font-bold text-[#092645] transition-colors hover:bg-[#F58220]/20"
+              aria-label="Open AI Tax Studio"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#F58220]/40 bg-[#FFF2E6] px-2.5 py-1.5 text-xs font-bold whitespace-nowrap text-[#092645] transition-colors hover:bg-[#F58220]/20 sm:px-3"
             >
-              <Sparkles className="h-3.5 w-3.5 text-[#9A4A07]" aria-hidden="true" />
-              <span className="hidden sm:inline">AI Tax Studio</span>
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#9A4A07]" aria-hidden="true" />
+              <span className="hidden sm:inline xl:hidden">AI Studio</span>
+              <span className="hidden xl:inline">AI Tax Studio</span>
             </Link>
 
             {/* Notifications */}
@@ -553,7 +593,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </button>
 
               {notifOpen && (
-                <div className="absolute right-0 z-50 mt-2 w-72 rounded-xl border border-[#E2E8F0] bg-white p-3 shadow-xl sm:w-80">
+                <div className="fixed inset-x-3 top-[4.25rem] z-50 max-h-[75dvh] overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white p-3 shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-80">
                   <p className="border-b border-[#E2E8F0] pb-2 font-heading text-xs font-bold uppercase tracking-wider text-[#64748B]">
                     Workspace Updates
                   </p>
@@ -591,7 +631,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </button>
 
               {userMenuOpen && (
-                <div className="absolute right-0 z-50 mt-2 w-64 overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-xl">
+                <div className="fixed inset-x-3 top-[4.25rem] z-50 overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-2 sm:w-64">
                   <div className="border-b border-[#E2E8F0] bg-[#F5F7FA] px-4 py-3">
                     <p className="truncate font-heading text-sm font-bold text-[#092645]">{userName}</p>
                     {userEmail && <p className="truncate text-xs text-[#64748B]">{userEmail}</p>}
@@ -653,8 +693,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </header>
 
         {/* Main Content Area */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">
-          <div className="mx-auto max-w-6xl">
+        <main className="flex-1 p-3.5 sm:p-6 lg:p-8">
+          <div className="mx-auto max-w-6xl min-w-0">
             <DashboardNameContext.Provider value={userName}>{children}</DashboardNameContext.Provider>
           </div>
         </main>

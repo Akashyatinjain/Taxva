@@ -28,7 +28,7 @@ export default function GstFilingPage() {
                 <Layers className="h-4 w-4" aria-hidden="true" />
                 <span>GST Workspace Preview</span>
               </div>
-              <h1 id="gst-filing-title" className="mt-4 max-w-2xl font-heading text-3xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl">
+              <h1 id="gst-filing-title" className="hero-title mt-4 max-w-2xl">
                 Review your GST returns with{' '}
                 <span className="text-[#FFA654]">every invoice in view.</span>
               </h1>
@@ -115,14 +115,14 @@ export default function GstFilingPage() {
               href="https://tutorial.gst.gov.in/userguide/returns/FAQ_gstr2b.htm"
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 font-semibold text-[#092645] hover:underline"
+              className="inline-flex min-h-[38px] items-center gap-1.5 font-semibold text-[#092645] hover:underline"
             >
               <span>Official GSTR-2B guide</span>
               <ArrowUpRight className="h-4 w-4 text-[#F58220]" aria-hidden="true" />
             </a>
             <a
               href={serviceInquiryHref('GST auto-filing')}
-              className="inline-flex items-center gap-1.5 font-semibold text-[#092645] hover:underline"
+              className="inline-flex min-h-[38px] items-center gap-1.5 font-semibold text-[#092645] hover:underline"
             >
               <span>Ask {BRAND_NAME} about live filing</span>
               <ArrowUpRight className="h-4 w-4 text-[#F58220]" aria-hidden="true" />

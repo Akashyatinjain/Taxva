@@ -208,8 +208,8 @@ export default function AISUploadPage() {
       {statusMsg && <Alert variant="success">{statusMsg}</Alert>}
       {error && <Alert variant="error">{error}</Alert>}
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        <Card className="space-y-5 p-6 lg:col-span-7">
+      <div className="grid gap-6 xl:grid-cols-12">
+        <Card className="space-y-5 p-5 sm:p-6 xl:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-4">
             <div className="flex items-center gap-3">
               <span className="grid size-10 place-items-center rounded-lg bg-[#FFF2E6] text-[#9A4A07]">
@@ -279,7 +279,7 @@ export default function AISUploadPage() {
           </div>
         </Card>
 
-        <div className="flex flex-col justify-between rounded-xl bg-[#092645] p-6 text-white lg:col-span-5">
+        <div className="flex flex-col justify-between rounded-xl bg-[#092645] p-6 text-white xl:col-span-5">
           <div>
             <span className="grid size-10 place-items-center rounded-lg bg-[#F58220] text-[#092645]">
               <ShieldCheck className="h-5 w-5" aria-hidden="true" />
@@ -309,7 +309,7 @@ export default function AISUploadPage() {
       {/* Category Totals & Discrepancy Alerts */}
       {recon && records.length > 0 && (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
             {[
               { label: 'AIS Salary', value: recon.totals.salary },
               { label: 'Interest Income', value: recon.totals.interest },
@@ -337,17 +337,17 @@ export default function AISUploadPage() {
           )}
 
           {/* Transactions Table with Selective Import */}
-          <Card className="p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative">
-                  <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-[#64748B]" />
+          <Card className="p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                <div className="relative w-full sm:w-64">
+                  <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-[#64748B]" />
                   <Input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search description or source..."
-                    className="pl-9 w-60"
+                    className="w-full pl-9"
                   />
                 </div>
                 <Select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
@@ -396,12 +396,12 @@ export default function AISUploadPage() {
                         onChange={(e) => toggleAll(e.target.checked)}
                       />
                     </th>
-                    <th className="px-3 py-3 text-left">Category</th>
+                    <th className="whitespace-nowrap px-3 py-3 text-left">Category</th>
                     <th className="px-3 py-3 text-left">Description &amp; Source</th>
-                    <th className="px-3 py-3 text-right">Reported</th>
-                    <th className="px-3 py-3 text-right">Processed</th>
-                    <th className="px-3 py-3 text-right">TDS</th>
-                    <th className="px-3 py-3 text-left">Status</th>
+                    <th className="whitespace-nowrap px-3 py-3 text-right">Reported</th>
+                    <th className="whitespace-nowrap px-3 py-3 text-right">Processed</th>
+                    <th className="whitespace-nowrap px-3 py-3 text-right">TDS</th>
+                    <th className="whitespace-nowrap px-3 py-3 text-left">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0]">

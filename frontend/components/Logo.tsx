@@ -56,7 +56,7 @@ export function Logo({
       ? 'rounded-lg bg-white px-2.5 py-1.5 shadow-xs'
       : '';
 
-  const wrapper = cn('inline-flex shrink-0 items-center', surfaceStyles, className);
+  const wrapper = cn('inline-flex min-h-[40px] shrink-0 items-center', surfaceStyles, className);
 
   if (href) {
     return (

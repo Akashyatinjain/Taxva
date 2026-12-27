@@ -6,6 +6,23 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { MOTION_EASE } from '@/lib/motion';
 
+function useModalFocusAndLock(open: boolean, onClose: () => void, closeBtnRef: React.RefObject<HTMLButtonElement | null>) {
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    closeBtnRef.current?.focus({ preventScroll: true });
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, onClose, closeBtnRef]);
+}
+
 export function Dialog({
   open,
   onClose,
@@ -24,22 +41,13 @@ export function Dialog({
   footer?: React.ReactNode;
 }) {
   const closeBtnRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    closeBtnRef.current?.focus({ preventScroll: true });
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  useModalFocusAndLock(open, onClose, closeBtnRef);
 
   return (
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="taxva-dialog-title"
@@ -106,17 +114,8 @@ export function Drawer({
   children: React.ReactNode;
   footer?: React.ReactNode;
 }) {
-  const closeBtnRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    closeBtnRef.current?.focus({ preventScroll: true });
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  const drawerCloseBtnRef = useRef<HTMLButtonElement>(null);
+  useModalFocusAndLock(open, onClose, drawerCloseBtnRef);
 
   return (
     <AnimatePresence>
@@ -152,7 +151,7 @@ export function Drawer({
                 {subtitle && <p className="mt-1 text-xs text-[#64748B] sm:text-sm">{subtitle}</p>}
               </div>
               <button
-                ref={closeBtnRef}
+                ref={drawerCloseBtnRef}
                 type="button"
                 onClick={onClose}
                 aria-label="Close panel"

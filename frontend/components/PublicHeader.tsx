@@ -73,6 +73,20 @@ export function PublicHeader() {
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
+    setMenuOpen(false);
+    setServicesOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [menuOpen]);
+
+  useEffect(() => {
     const handleOutsideClick = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setServicesOpen(false);
@@ -97,11 +111,11 @@ export function PublicHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-white/95 backdrop-blur-xs">
-      <div className="mx-auto flex h-18 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-8">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:h-18 sm:gap-4 sm:px-6 lg:px-8">
+        <div className="flex min-w-0 items-center gap-4 xl:gap-8">
           <Logo size="md" />
 
-          <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
+          <nav aria-label="Main navigation" className="hidden items-center gap-0.5 xl:gap-1 lg:flex">
             {/* Services Dropdown */}
             <div ref={dropdownRef} className="relative">
               <button
@@ -110,7 +124,7 @@ export function PublicHeader() {
                 aria-controls="desktop-services-menu"
                 onClick={() => setServicesOpen((prev) => !prev)}
                 className={cn(
-                  'inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition-colors',
+                  'inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-semibold whitespace-nowrap transition-colors xl:px-3',
                   servicesOpen
                     ? 'bg-[#FFF2E6] text-[#092645]'
                     : 'text-[#475569] hover:bg-[#F5F7FA] hover:text-[#092645]',
@@ -158,7 +172,7 @@ export function PublicHeader() {
                   href={href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'inline-flex min-h-[40px] items-center rounded-lg px-3 py-2 text-sm font-semibold whitespace-nowrap transition-colors',
+                    'inline-flex min-h-[40px] items-center rounded-lg px-2.5 py-2 text-sm font-semibold whitespace-nowrap transition-colors xl:px-3',
                     active
                       ? 'bg-[#FFF2E6] text-[#092645]'
                       : 'text-[#475569] hover:bg-[#F5F7FA] hover:text-[#092645]',
@@ -171,16 +185,16 @@ export function PublicHeader() {
           </nav>
         </div>
 
-        <div className="flex items-center gap-2.5 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
           <Link
             href="/login"
-            className="inline-flex min-h-[40px] items-center rounded-lg px-3.5 py-2 text-sm font-semibold text-[#092645] transition-colors hover:bg-[#F5F7FA]"
+            className="inline-flex min-h-[40px] items-center rounded-lg px-2.5 py-2 text-sm font-semibold whitespace-nowrap text-[#092645] transition-colors hover:bg-[#F5F7FA] sm:px-3.5"
           >
             Log in
           </Link>
           <Link
             href="/upload"
-            className="hidden min-h-[42px] items-center gap-2 rounded-lg bg-[#F58220] px-4 py-2 text-sm font-bold text-[#092645] shadow-xs transition-colors hover:bg-[#DE7012] lg:inline-flex"
+            className="hidden min-h-[42px] items-center gap-2 rounded-lg bg-[#F58220] px-4 py-2 text-sm font-bold whitespace-nowrap text-[#092645] shadow-xs transition-colors hover:bg-[#DE7012] lg:inline-flex"
           >
             <span>Start Filing</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -200,11 +214,18 @@ export function PublicHeader() {
       </div>
 
       {/* Mobile Navigation Drawer */}
+      {menuOpen && (
+        <div
+          className="fixed inset-x-0 top-16 bottom-0 z-30 bg-[#092645]/35 backdrop-blur-[1px] sm:top-18 lg:hidden"
+          onClick={() => setMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
       <nav
         id="public-mobile-menu"
         aria-label="Mobile navigation"
         className={cn(
-          'border-t border-[#E2E8F0] bg-white px-4 py-4 lg:hidden',
+          'relative z-40 max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-[#E2E8F0] bg-white px-4 py-4 shadow-lg sm:max-h-[calc(100dvh-4.5rem)] lg:hidden',
           menuOpen ? 'block' : 'hidden',
         )}
       >

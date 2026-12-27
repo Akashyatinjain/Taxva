@@ -75,7 +75,7 @@ export function HomePricing() {
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div className="max-w-2xl">
             <span className="badge badge-navy">Transparent Pricing</span>
-            <h2 id="pricing-title" className="mt-3 font-heading text-3xl font-extrabold tracking-tight text-[#092645] sm:text-4xl">
+            <h2 id="pricing-title" className="section-title mt-3 text-[#092645]">
               Start preparation free. Pay only when ready to file.
             </h2>
             <p className="mt-3 text-base text-[#475569]">

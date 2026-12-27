@@ -46,7 +46,7 @@ export default function AboutPage() {
         <section className="border-b border-[#E2E8F0] bg-[#092645] py-12 text-white sm:py-16">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <Badge variant="orange">Company Overview</Badge>
-            <h1 className="mt-3 font-heading text-3xl font-extrabold tracking-tight sm:text-5xl">About {BRAND_NAME}</h1>
+            <h1 className="hero-title mt-3">About {BRAND_NAME}</h1>
             <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
               We build structured tax preparation and compliance software for individuals and businesses in India.
             </p>
@@ -62,7 +62,7 @@ export default function AboutPage() {
               <h2 className="mt-4 font-heading text-xl font-bold text-[#092645]">{title}</h2>
               <p className="mt-2 text-sm leading-relaxed text-[#475569]">{description}</p>
               {href && action && (
-                <Link href={href} className="mt-4 inline-flex text-sm font-semibold text-[#092645] underline-offset-4 hover:underline">
+                <Link href={href} className="mt-3 inline-flex min-h-[38px] items-center text-sm font-semibold text-[#092645] underline-offset-4 hover:underline">
                   {action}
                 </Link>
               )}

@@ -206,7 +206,7 @@ export default function SignupPage() {
             </p>
           </div>
 
-          <Card className="space-y-5 p-6 sm:p-7">
+          <Card className="space-y-5 p-4 sm:p-7">
             {error && (
               <Alert variant="error" title="Registration unsuccessful">
                 {error}

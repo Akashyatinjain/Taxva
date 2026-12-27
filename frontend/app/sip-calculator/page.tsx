@@ -97,17 +97,17 @@ export default function SIPCalculator() {
             <p className="mt-1 text-xs text-slate-300">Illustrative monthly compounding calculation</p>
 
             <dl className="mt-6 space-y-4">
-              <div className="flex items-center justify-between border-b border-white/15 pb-3">
+              <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-3">
                 <dt className="text-sm text-slate-300">Invested Amount</dt>
-                <dd className="font-heading text-xl font-bold tabular-nums">{formatINR(investedAmount)}</dd>
+                <dd className="font-heading text-lg font-bold tabular-nums sm:text-xl">{formatINR(investedAmount)}</dd>
               </div>
-              <div className="flex items-center justify-between border-b border-white/15 pb-3">
+              <div className="flex items-center justify-between gap-3 border-b border-white/15 pb-3">
                 <dt className="text-sm text-slate-300">Estimated Returns</dt>
-                <dd className="font-heading text-xl font-bold text-[#FFA654] tabular-nums">{formatINR(estReturns)}</dd>
+                <dd className="font-heading text-lg font-bold text-[#FFA654] tabular-nums sm:text-xl">{formatINR(estReturns)}</dd>
               </div>
-              <div className="flex items-center justify-between pt-1">
+              <div className="flex items-center justify-between gap-3 pt-1">
                 <dt className="text-sm font-semibold text-white">Total Value</dt>
-                <dd className="font-heading text-2xl font-extrabold text-white tabular-nums">{formatINR(futureValue)}</dd>
+                <dd className="font-heading text-xl font-extrabold text-white tabular-nums sm:text-2xl">{formatINR(futureValue)}</dd>
               </div>
             </dl>
           </div>

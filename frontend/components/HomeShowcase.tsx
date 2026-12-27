@@ -131,7 +131,7 @@ export function HomeShowcase() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="max-w-2xl">
           <span className="badge badge-orange">Intelligent Filing Workbench</span>
-          <h2 id="ai-showcase-title" className="mt-3 font-heading text-3xl font-extrabold tracking-tight text-[#092645] sm:text-4xl">
+          <h2 id="ai-showcase-title" className="section-title mt-3 text-[#092645]">
             Built for accuracy from PDF upload to regime check
           </h2>
           <p className="mt-3 text-base leading-relaxed text-[#475569]">

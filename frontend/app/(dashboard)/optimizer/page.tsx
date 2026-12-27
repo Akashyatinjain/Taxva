@@ -222,7 +222,7 @@ export default function OptimizerPage() {
             </div>
           </div>
 
-          <div className="shrink-0 rounded-lg border border-white/15 bg-[#153B60] px-4 py-3 text-right">
+          <div className="shrink-0 rounded-lg border border-white/15 bg-[#153B60] px-4 py-3 text-left sm:text-right">
             <span className="block text-[11px] text-slate-300">Simulated Optimal Tax</span>
             <span className="font-heading text-xl font-extrabold tabular-nums">
               {formatINR(simData.simulated.recommendation.best_tax)}

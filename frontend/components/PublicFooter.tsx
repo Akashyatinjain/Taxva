@@ -49,7 +49,7 @@ export function PublicFooter() {
             <div className="mt-5 space-y-2 text-sm text-[#475569]">
               <a
                 href={`mailto:${SUPPORT_EMAIL}`}
-                className="inline-flex items-center gap-2 font-medium text-[#092645] hover:underline"
+                className="inline-flex min-h-[38px] items-center gap-2 font-medium break-all text-[#092645] hover:underline"
               >
                 <Mail className="h-4 w-4 text-[#F58220]" aria-hidden="true" />
                 {SUPPORT_EMAIL}
@@ -93,7 +93,7 @@ export function PublicFooter() {
               </ul>
             </div>
 
-            <div>
+            <div className="col-span-2 sm:col-span-1">
               <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-[#092645]">
                 Company &amp; Legal
               </h3>

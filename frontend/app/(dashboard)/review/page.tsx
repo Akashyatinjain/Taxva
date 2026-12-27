@@ -617,9 +617,9 @@ export default function TaxSummaryReviewPage() {
       )}
 
       {/* Main Summary + Right Assistance Cards */}
-      <div className="grid items-start gap-6 lg:grid-cols-12">
+      <div className="grid items-start gap-6 xl:grid-cols-12">
         {/* Left 8 Cols: Tax Summary */}
-        <Card className="overflow-hidden lg:col-span-8">
+        <Card className="overflow-hidden xl:col-span-8">
           <div className="flex flex-col justify-between gap-4 border-b border-[#E2E8F0] bg-[#092645] px-6 py-5 text-white sm:flex-row sm:items-center">
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -746,7 +746,7 @@ export default function TaxSummaryReviewPage() {
         </Card>
 
         {/* Right 4 Cols: Expert & Guidance Options */}
-        <div className="space-y-4 lg:col-span-4">
+        <div className="space-y-4 xl:col-span-4">
           <Card className="space-y-3 p-5">
             <Badge variant="navy">
               <Award className="h-3.5 w-3.5" aria-hidden="true" />
@@ -861,27 +861,27 @@ export default function TaxSummaryReviewPage() {
           {accordionOpen.personal && (
             <div className="divide-y divide-[#E2E8F0] border-t border-[#E2E8F0] bg-white px-4">
               <dl className="divide-y divide-[#E2E8F0] text-xs sm:text-sm">
-                <div className="flex justify-between py-3">
+                <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                   <dt className="text-[#475569]">Taxpayer Name &amp; Age Bracket</dt>
-                  <dd className="font-semibold text-[#092645]">
+                  <dd className="font-semibold text-[#092645] sm:text-right">
                     {userName} · {profileData.age_group === 'super' ? '80+ Super Senior' : profileData.age_group === 'senior' ? '60–79 Senior' : 'Under 60'}
                   </dd>
                 </div>
-                <div className="flex justify-between py-3">
+                <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                   <dt className="text-[#475569]">PAN &amp; Date of Birth</dt>
-                  <dd className="font-mono font-bold text-[#092645]">
+                  <dd className="font-mono font-bold text-[#092645] sm:text-right">
                     {profileData.pan || 'Not linked'} {profileData.dob ? `· ${profileData.dob}` : ''}
                   </dd>
                 </div>
-                <div className="flex justify-between py-3">
+                <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                   <dt className="text-[#475569]">Residential Status &amp; AY</dt>
-                  <dd className="font-semibold text-[#092645]">
+                  <dd className="font-semibold text-[#092645] sm:text-right">
                     {profileData.residential_status === 'nri' ? 'Non-Resident (NRI)' : 'Resident Indian'} · AY {selectedAy}
                   </dd>
                 </div>
-                <div className="flex justify-between py-3">
+                <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                   <dt className="text-[#475569]">Address &amp; Phone</dt>
-                  <dd className="font-semibold text-[#092645] text-right">
+                  <dd className="font-semibold text-[#092645] sm:text-right">
                     {[profileData.address, profileData.city, profileData.pincode].filter(Boolean).join(', ') || 'Not entered'}
                     {profileData.phone ? ` · ${profileData.phone}` : ''}
                   </dd>
@@ -890,7 +890,7 @@ export default function TaxSummaryReviewPage() {
 
               {/* Refund Bank Accounts */}
               <div className="py-4 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Building2 className="h-4 w-4 text-[#092645]" aria-hidden="true" />
                     <span className="font-heading text-xs font-bold uppercase tracking-wider text-[#092645]">
@@ -905,8 +905,8 @@ export default function TaxSummaryReviewPage() {
                 {bankAccounts.length > 0 && (
                   <ul className="divide-y divide-[#E2E8F0] rounded-lg border border-[#E2E8F0] bg-[#F5F7FA]">
                     {bankAccounts.map((acct) => (
-                      <li key={acct.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
-                        <div>
+                      <li key={acct.id} className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs">
+                        <div className="min-w-0 flex-1">
                           <span className="font-bold text-[#092645]">{acct.bank_name}</span>
                           <span className="ml-2 font-mono text-[#475569]">
                             {acct.masked_number} · {acct.ifsc_code}
@@ -917,7 +917,7 @@ export default function TaxSummaryReviewPage() {
                           type="button"
                           onClick={() => void handleDeleteBank(acct.id)}
                           aria-label={`Remove bank account ${acct.bank_name}`}
-                          className="cursor-pointer p-1 text-[#B91C1C] hover:underline"
+                          className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-md text-[#B91C1C] hover:bg-[#FEF2F2]"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -926,7 +926,7 @@ export default function TaxSummaryReviewPage() {
                   </ul>
                 )}
 
-                <form onSubmit={handleAddBank} className="grid gap-2 sm:grid-cols-4">
+                <form onSubmit={handleAddBank} className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
                   <Input
                     type="text"
                     placeholder="Bank Name"
@@ -983,27 +983,27 @@ export default function TaxSummaryReviewPage() {
           </button>
           {accordionOpen.income && (
             <dl className="divide-y divide-[#E2E8F0] border-t border-[#E2E8F0] bg-white px-4 text-xs sm:text-sm">
-              <div className="flex justify-between py-3">
+              <div className="flex justify-between gap-3 py-3">
                 <dt className="text-[#475569]">
                   Salary Income{profileData.employer_name ? ` (${profileData.employer_name})` : ''}
                 </dt>
-                <dd className="font-mono font-semibold text-[#092645] tabular-nums">{formatINR(profileData.gross_salary)}</dd>
+                <dd className="shrink-0 font-mono font-semibold text-[#092645] tabular-nums">{formatINR(profileData.gross_salary)}</dd>
               </div>
-              <div className="flex justify-between py-3">
+              <div className="flex justify-between gap-3 py-3">
                 <dt className="text-[#475569]">Interest &amp; Dividend Income</dt>
-                <dd className="font-mono font-semibold text-[#092645] tabular-nums">
+                <dd className="shrink-0 font-mono font-semibold text-[#092645] tabular-nums">
                   {formatINR(profileData.interest_income + profileData.dividend_income)}
                 </dd>
               </div>
-              <div className="flex justify-between py-3">
+              <div className="flex justify-between gap-3 py-3">
                 <dt className="text-[#475569]">Other Ordinary Income &amp; House Property</dt>
-                <dd className="font-mono font-semibold text-[#092645] tabular-nums">
+                <dd className="shrink-0 font-mono font-semibold text-[#092645] tabular-nums">
                   {formatINR(profileData.other_income + profileData.house_property_income)}
                 </dd>
               </div>
-              <div className="flex justify-between py-3">
+              <div className="flex justify-between gap-3 py-3">
                 <dt className="text-[#475569]">Capital Gains / Business Income</dt>
-                <dd className="font-mono font-semibold text-[#092645] tabular-nums">
+                <dd className="shrink-0 font-mono font-semibold text-[#092645] tabular-nums">
                   {formatINR(profileData.capital_gains + profileData.business_income)}
                 </dd>
               </div>
@@ -1035,23 +1035,23 @@ export default function TaxSummaryReviewPage() {
           </button>
           {accordionOpen.taxes && (
             <dl className="divide-y divide-[#E2E8F0] border-t border-[#E2E8F0] bg-white px-4 text-xs sm:text-sm">
-              <div className="flex justify-between py-3">
+              <div className="flex justify-between gap-3 py-3">
                 <dt className="text-[#475569]">TDS, TCS &amp; Advance Tax Paid</dt>
-                <dd className="font-mono font-semibold text-[#092645] tabular-nums">{formatINR(tds)}</dd>
+                <dd className="shrink-0 font-mono font-semibold text-[#092645] tabular-nums">{formatINR(tds)}</dd>
               </div>
-              <div className="flex justify-between py-3">
+              <div className="flex justify-between gap-3 py-3">
                 <dt className="text-[#475569]">Salary Exemptions (HRA / Sec 10)</dt>
-                <dd className="font-mono font-semibold text-[#092645] tabular-nums">{formatINR(profileData.salary_exemptions)}</dd>
+                <dd className="shrink-0 font-mono font-semibold text-[#092645] tabular-nums">{formatINR(profileData.salary_exemptions)}</dd>
               </div>
-              <div className="flex justify-between py-3">
+              <div className="flex justify-between gap-3 py-3">
                 <dt className="text-[#475569]">Section 80C / 80D / NPS (Old Regime)</dt>
-                <dd className="font-mono font-semibold text-[#092645] tabular-nums">
+                <dd className="shrink-0 font-mono font-semibold text-[#092645] tabular-nums">
                   {formatINR(profileData.deductions_80c + profileData.deductions_80d + profileData.nps_80ccd1b)}
                 </dd>
               </div>
-              <div className="flex justify-between py-3">
+              <div className="flex justify-between gap-3 py-3">
                 <dt className="text-[#475569]">Home Loan Interest u/s 24(b)</dt>
-                <dd className="font-mono font-semibold text-[#092645] tabular-nums">{formatINR(profileData.home_loan_interest)}</dd>
+                <dd className="shrink-0 font-mono font-semibold text-[#092645] tabular-nums">{formatINR(profileData.home_loan_interest)}</dd>
               </div>
             </dl>
           )}

@@ -167,7 +167,7 @@ export default function RefundPage() {
           )}
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div className="rounded-xl border border-[#E2E8F0] bg-[#F5F7FA] p-4">
             <span className="block text-xs text-[#64748B]">Estimated Refund (Draft Calculation)</span>
             <span className="mt-1 block font-heading text-xl font-extrabold text-[#092645] tabular-nums">
@@ -186,9 +186,9 @@ export default function RefundPage() {
             </span>
           </div>
 
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F5F7FA] p-4">
+          <div className="rounded-xl border border-[#E2E8F0] bg-[#F5F7FA] p-4 sm:col-span-2 lg:col-span-1">
             <span className="block text-xs text-[#64748B]">PAN &amp; Acknowledgement</span>
-            <span className="mt-1 block font-mono text-sm font-bold text-[#092645]">
+            <span className="mt-1 block break-all font-mono text-sm font-bold text-[#092645]">
               {overview?.ack_number || 'No acknowledgement yet'}
             </span>
             <span className="mt-1 block text-[11px] text-[#64748B]">
@@ -222,13 +222,13 @@ export default function RefundPage() {
       </Card>
 
       {/* Manual Portal Refund Log */}
-      <Card className="p-6">
+      <Card className="p-5 sm:p-6">
         <h2 className="font-heading text-base font-bold text-[#092645]">Record Portal Status Update Manually</h2>
         <p className="mt-1 text-xs text-[#64748B]">
           Log updates observed directly on incometax.gov.in (saved with explicit <code className="font-mono">manual_user_entry</code> attribution).
         </p>
 
-        <form onSubmit={handleManualSave} className="mt-4 grid gap-3 sm:grid-cols-4 sm:items-end">
+        <form onSubmit={handleManualSave} className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
           <FormField label="Portal Status" htmlFor="ref-status">
             <Select id="ref-status" value={manualStatus} onChange={(e) => setManualStatus(e.target.value)}>
               <option value="submitted">Return Submitted</option>
@@ -261,30 +261,30 @@ export default function RefundPage() {
 
       {/* Status Check History */}
       {overview && overview.history.length > 0 && (
-        <Card className="p-6">
+        <Card className="p-5 sm:p-6">
           <h2 className="mb-3 font-heading text-base font-bold text-[#092645]">Status History</h2>
           <div className="overflow-x-auto rounded-lg border border-[#E2E8F0]">
             <table className="w-full text-sm">
               <thead className="border-b border-[#E2E8F0] bg-[#F5F7FA] text-xs font-bold uppercase text-[#475569]">
                 <tr>
-                  <th className="px-4 py-2.5 text-left">Checked At</th>
-                  <th className="px-4 py-2.5 text-left">Status</th>
-                  <th className="px-4 py-2.5 text-right">Determined Amt</th>
-                  <th className="px-4 py-2.5 text-left">Source</th>
-                  <th className="px-4 py-2.5 text-left">Notes</th>
+                  <th className="whitespace-nowrap px-4 py-2.5 text-left">Checked At</th>
+                  <th className="whitespace-nowrap px-4 py-2.5 text-left">Status</th>
+                  <th className="whitespace-nowrap px-4 py-2.5 text-right">Determined Amt</th>
+                  <th className="whitespace-nowrap px-4 py-2.5 text-left">Source</th>
+                  <th className="whitespace-nowrap px-4 py-2.5 text-left">Notes</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0] text-xs">
                 {overview.history.map((h) => (
                   <tr key={h.id}>
-                    <td className="px-4 py-2.5 text-[#64748B]">
+                    <td className="whitespace-nowrap px-4 py-2.5 text-[#64748B]">
                       {h.checked_at ? new Date(h.checked_at).toLocaleString('en-IN') : '—'}
                     </td>
-                    <td className="px-4 py-2.5 font-semibold text-[#092645]">{h.status}</td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                    <td className="whitespace-nowrap px-4 py-2.5 font-semibold text-[#092645]">{h.status}</td>
+                    <td className="whitespace-nowrap px-4 py-2.5 text-right font-mono tabular-nums">
                       {h.determined_amount != null ? formatINR(h.determined_amount) : '—'}
                     </td>
-                    <td className="px-4 py-2.5 font-mono text-[#475569]">{h.source}</td>
+                    <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[#475569]">{h.source}</td>
                     <td className="px-4 py-2.5 text-[#475569]">{h.notes || '—'}</td>
                   </tr>
                 ))}

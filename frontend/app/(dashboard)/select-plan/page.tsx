@@ -236,8 +236,8 @@ export default function PayAndContinueFilingPage() {
         </Alert>
       )}
 
-      <div className="grid items-start gap-6 lg:grid-cols-12">
-        <Card className="space-y-5 p-6 lg:col-span-7">
+      <div className="grid items-start gap-6 xl:grid-cols-12">
+        <Card className="space-y-5 p-5 sm:p-6 xl:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-4">
             <div>
               <h2 className="font-heading text-lg font-bold text-[#092645]">Select Service Tier</h2>
@@ -306,7 +306,7 @@ export default function PayAndContinueFilingPage() {
           </div>
         </Card>
 
-        <Card className="space-y-5 p-6 lg:col-span-5">
+        <Card className="space-y-5 p-5 sm:p-6 xl:col-span-5">
           <h2 className="font-heading text-lg font-bold text-[#092645]">Order Summary</h2>
 
           {selectedPlanDetails && plans ? (
@@ -391,11 +391,11 @@ export default function PayAndContinueFilingPage() {
             <table className="w-full text-sm">
               <thead className="border-b border-[#E2E8F0] bg-[#F5F7FA] text-xs font-bold uppercase tracking-wider text-[#475569]">
                 <tr>
-                  <th className="px-4 py-3 text-left">Transaction ID</th>
-                  <th className="px-4 py-3 text-left">Plan / AY</th>
-                  <th className="px-4 py-3 text-right">Amount</th>
-                  <th className="px-4 py-3 text-left">Status</th>
-                  <th className="px-4 py-3 text-right">Receipt</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-left">Transaction ID</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-left">Plan / AY</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">Amount</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-left">Status</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">Receipt</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0]">

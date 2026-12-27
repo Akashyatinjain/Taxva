@@ -166,7 +166,7 @@ export function GstWorkspace() {
                     aria-pressed={filter === option}
                     onClick={() => setFilter(option)}
                     className={cn(
-                      'min-h-[36px] cursor-pointer rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors',
+                      'min-h-[38px] cursor-pointer rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors',
                       filter === option
                         ? 'border-[#092645] bg-[#092645] text-white'
                         : 'border-[#E2E8F0] bg-white text-[#475569] hover:bg-[#F5F7FA]',

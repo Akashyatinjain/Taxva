@@ -37,7 +37,7 @@ export default function TrustPage() {
         <section className="border-b border-[#E2E8F0] bg-[#092645] py-12 text-white sm:py-16">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <Badge variant="orange">Data Disclosures</Badge>
-            <h1 className="mt-3 font-heading text-3xl font-extrabold tracking-tight sm:text-5xl">
+            <h1 className="hero-title mt-3">
               Security and privacy
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
