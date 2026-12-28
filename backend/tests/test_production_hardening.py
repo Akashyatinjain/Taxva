@@ -206,3 +206,14 @@ def test_logout_revokes_previous_jwt_tokens(client, db_session):
     assert client.post("/api/auth/logout", headers=headers).status_code == 200
     # Previously issued JWT token must now be rejected because token_version incremented
     assert client.get("/api/auth/me", headers=headers).status_code == 401
+
+
+def test_build_engine_supports_postgresql_url_object():
+    from app.database import build_engine
+
+    pg_engine = build_engine("postgresql://user:pass@localhost:5432/taxva_test?sslmode=require")
+    try:
+        assert pg_engine.dialect.name == "postgresql"
+        assert pg_engine.url.drivername == "postgresql+psycopg"
+    finally:
+        pg_engine.dispose()

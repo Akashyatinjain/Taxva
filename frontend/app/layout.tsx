@@ -40,7 +40,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${inter.variable} ${manrope.variable} ${notoDevanagari.variable}`}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${inter.variable} ${manrope.variable} ${notoDevanagari.variable}`}
+    >
       <body className="min-h-screen bg-white font-sans text-[#092645] antialiased">
         {children}
       </body>
