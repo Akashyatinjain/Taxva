@@ -1,10 +1,14 @@
-from sqlalchemy import Boolean, Column, Integer, String, Float, Text, ForeignKey, DateTime
+from sqlalchemy import Boolean, Column, Integer, String, Float, Text, ForeignKey, DateTime, Index
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from ..database import Base
 
 class Document(Base):
     __tablename__ = "documents"
+    __table_args__ = (
+        Index("ix_documents_user_ay", "user_id", "assessment_year"),
+        Index("ix_documents_user_hash", "user_id", "file_hash"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"))

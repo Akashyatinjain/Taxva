@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, Integer, String, Float, Text, DateTime, ForeignKey
+from sqlalchemy import Boolean, Column, Integer, String, Float, Text, DateTime, ForeignKey, Index
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 import json
@@ -8,6 +8,9 @@ from ..core.assessment_year import current_assessment_year
 
 class TaxComputation(Base):
     __tablename__ = "tax_computations"
+    __table_args__ = (
+        Index("ix_tax_computations_user_ay", "user_id", "assessment_year"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)

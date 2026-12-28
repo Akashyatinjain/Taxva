@@ -21,6 +21,7 @@ import { useSelectedAssessmentYear } from '@/lib/assessmentYear';
 import { clearDraftStorage, getApiBaseUrl, getAuthToken } from '@/lib/auth-client';
 import { fetchFilingStatus, type FilingStatus } from '@/lib/filing-status';
 import { formatINR, useStorageItem } from '@/lib/format';
+import { cachedPrivateJsonFetch } from '@/lib/request-cache';
 import { serviceInquiryHref } from '@/lib/marketing';
 import { BRAND_NAME } from '@/lib/brand';
 import { notifyWorkflowUpdated, useWorkflowState } from '@/lib/workflow';
@@ -116,11 +117,10 @@ export default function DashboardPage() {
         if (!controller.signal.aborted) setFiling(null);
       });
 
-    fetch(`${apiUrl}/api/profile`, {
-      headers: { Authorization: `Bearer ${token}` },
+    cachedPrivateJsonFetch<ProfileSummary>(`${apiUrl}/api/profile`, token, {
+      ttlMs: 12_000,
       signal: controller.signal,
     })
-      .then((res) => (res.ok ? res.json() : null))
       .then((data: ProfileSummary | null) => {
         if (controller.signal.aborted || !data || Object.keys(data).length === 0) return;
         setApiProfile(data);

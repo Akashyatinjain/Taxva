@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CURRENT_ASSESSMENT_YEAR } from './assessmentYear';
 import { getApiBaseUrl, getAuthToken } from './auth-client';
 import { readClientStorage } from './format';
+import { cachedPrivateJsonFetch, invalidatePrivateApiCache } from './request-cache';
 
 export const WORKFLOW_UPDATED_EVENT = 'taxva-workflow-updated';
 
@@ -43,6 +44,7 @@ export type WorkflowState = {
 };
 
 export function notifyWorkflowUpdated(): void {
+  invalidatePrivateApiCache('/api/');
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event(WORKFLOW_UPDATED_EVENT));
   }
@@ -51,20 +53,18 @@ export function notifyWorkflowUpdated(): void {
 export async function fetchWorkflowState(
   assessmentYear?: string,
   signal?: AbortSignal,
+  forceRefresh = false,
 ): Promise<WorkflowState | null> {
   const token = getAuthToken();
   if (!token) return null;
   const ay = assessmentYear || readClientStorage('taxva_selected_ay') || CURRENT_ASSESSMENT_YEAR;
-  const res = await fetch(
-    `${getApiBaseUrl()}/api/itr/workflow?assessment_year=${encodeURIComponent(ay)}`,
-    {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: 'no-store',
-      signal,
-    },
-  );
-  if (!res.ok) return null;
-  return res.json();
+  const url = `${getApiBaseUrl()}/api/itr/workflow?assessment_year=${encodeURIComponent(ay)}`;
+  return cachedPrivateJsonFetch<WorkflowState>(url, token, {
+    ttlMs: 12_000,
+    timeoutMs: 15_000,
+    signal,
+    forceRefresh,
+  });
 }
 
 export function useWorkflowState(assessmentYearOverride?: string) {
@@ -79,6 +79,7 @@ export function useWorkflowState(assessmentYearOverride?: string) {
   const loadKey = `${tick}:${ay}`;
 
   const refresh = useCallback(() => {
+    invalidatePrivateApiCache('/api/itr/workflow');
     setTick((n) => n + 1);
   }, []);
 

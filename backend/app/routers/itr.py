@@ -280,6 +280,16 @@ async def verify_pan(
             verified=False,
             source="manual_format_only",
         )
+        from app.core.audit import record_audit
+        from app.core.security import mask_pan
+        record_audit(
+            db,
+            user_id=current_user.id,
+            action="pan.verify",
+            resource="tax_profile",
+            detail=f"pan={mask_pan(pan)} ay={ay} status=provider_unavailable source=manual_format_only",
+            commit=True,
+        )
         return {
             "status": "provider_unavailable",
             "verification_state": "provider_unavailable",
@@ -318,6 +328,16 @@ async def verify_pan(
             verified=is_verified and not is_sim,
             source="sandbox_demo" if is_sim else "sandbox_kyc",
         )
+        from app.core.audit import record_audit
+        from app.core.security import mask_pan
+        record_audit(
+            db,
+            user_id=current_user.id,
+            action="pan.verify",
+            resource="tax_profile",
+            detail=f"pan={mask_pan(pan)} ay={ay} status={state} source={'sandbox_demo' if is_sim else 'sandbox_kyc'}",
+            commit=True,
+        )
         log_sandbox_usage(db, "/kyc/pan", 200, is_sim, current_user.id)
 
         out = dict(result)
@@ -338,6 +358,16 @@ async def verify_pan(
                 verification_status="provider_unavailable",
                 verified=False,
                 source="manual_fallback",
+            )
+            from app.core.audit import record_audit
+            from app.core.security import mask_pan
+            record_audit(
+                db,
+                user_id=current_user.id,
+                action="pan.verify",
+                resource="tax_profile",
+                detail=f"pan={mask_pan(pan)} ay={ay} status=provider_unavailable source=manual_fallback",
+                commit=True,
             )
             log_sandbox_usage(db, "/kyc/pan", exc.status_code, False, current_user.id)
             return {
@@ -545,6 +575,14 @@ def record_manual_portal_acknowledgement(
     filing.user_reported_date = (payload.filed_date or date.today().isoformat()).strip()
     if filing.status in {FilingStatus.DRAFT.value, FilingStatus.READY_TO_EXPORT.value, FilingStatus.EXPORTED.value}:
         filing.status = FilingStatus.SUBMITTED.value
+    from app.core.audit import record_audit
+    record_audit(
+        db,
+        user_id=current_user.id,
+        action="itr.manual_ack",
+        resource="filing",
+        detail=f"ay={payload.assessment_year} status={filing.status}",
+    )
     db.commit()
 
     return {
@@ -727,6 +765,14 @@ async def submit_tax_return(
             filing.simulated = is_sim
             filing.submitted_at = datetime.now(timezone.utc)
             filing.failure_reason = None
+            from app.core.audit import record_audit
+            record_audit(
+                db,
+                user_id=current_user.id,
+                action="itr.submit",
+                resource="filing",
+                detail=f"ay={filing.assessment_year} simulated={is_sim}",
+            )
             db.commit()
             db.refresh(filing)
 
@@ -834,6 +880,14 @@ async def everify_tax_return(
         filing.everified_at = datetime.now(timezone.utc)
         filing.everify_mode = "aadhaar_otp"
         filing.failure_reason = None
+        from app.core.audit import record_audit
+        record_audit(
+            db,
+            user_id=current_user.id,
+            action="itr.everify",
+            resource="filing",
+            detail=f"ay={filing.assessment_year} mode=aadhaar_otp simulated={bool(result.get('simulated', False))}",
+        )
         db.commit()
         db.refresh(filing)
 

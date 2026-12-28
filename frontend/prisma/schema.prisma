@@ -123,6 +123,8 @@ model Document {
 
   user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@index([userId, assessmentYear], map: "ix_documents_user_ay")
+  @@index([userId, fileHash], map: "ix_documents_user_hash")
   @@map("documents")
 }
 
@@ -164,6 +166,7 @@ model TaxComputation {
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   filings Filing[]
 
+  @@index([userId, assessmentYear], map: "ix_tax_computations_user_ay")
   @@map("tax_computations")
 }
 
@@ -232,6 +235,7 @@ model Payment {
   @@index([txnid], map: "ix_payments_txnid")
   @@index([idempotencyKey], map: "ix_payments_idempotency_key")
   @@index([payuMihpayid], map: "ix_payments_payu_mihpayid")
+  @@index([userId, createdAt], map: "ix_payments_user_created")
   @@map("payments")
 }
 
@@ -277,6 +281,7 @@ model PanVerification {
 
   @@index([userId], map: "ix_pan_verifications_user_id")
   @@index([pan], map: "ix_pan_verifications_pan")
+  @@index([userId, assessmentYear], map: "ix_pan_verifications_user_ay")
   @@map("pan_verifications")
 }
 
@@ -317,6 +322,7 @@ model AisRecord {
 
   @@index([userId], map: "ix_ais_records_user_id")
   @@index([assessmentYear], map: "ix_ais_records_ay")
+  @@index([userId, assessmentYear], map: "ix_ais_records_user_ay")
   @@map("ais_records")
 }
 
@@ -336,6 +342,7 @@ model RefundRecord {
 
   @@index([userId], map: "ix_refund_records_user_id")
   @@index([assessmentYear], map: "ix_refund_records_ay")
+  @@index([userId, assessmentYear], map: "ix_refund_records_user_ay")
   @@map("refund_records")
 }
 
@@ -381,5 +388,6 @@ model AuditLog {
 
   @@index([userId], map: "ix_audit_logs_user_id")
   @@index([action], map: "ix_audit_logs_action")
+  @@index([userId, createdAt], map: "ix_audit_logs_user_created")
   @@map("audit_logs")
 }

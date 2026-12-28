@@ -1,10 +1,13 @@
-from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.sql import func
 from ..database import Base
 
 
 class AisRecord(Base):
     __tablename__ = "ais_records"
+    __table_args__ = (
+        Index("ix_ais_records_user_ay", "user_id", "assessment_year"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)

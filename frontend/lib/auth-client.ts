@@ -1,4 +1,5 @@
 import { clearClientStorage, readClientStorage, writeClientStorage } from './format';
+import { invalidatePrivateApiCache } from './request-cache';
 
 export const DRAFT_STORAGE_KEYS = [
   'verified_pan',
@@ -14,6 +15,8 @@ export interface AuthUserPayload {
   id?: number;
   email?: string | null;
   full_name?: string | null;
+  role?: string | null;
+  auth_provider?: string | null;
   is_active?: boolean;
 }
 
@@ -37,11 +40,13 @@ export function getAuthToken(): string | null {
 
 export function clearDraftStorage() {
   clearClientStorage(DRAFT_STORAGE_KEYS);
+  invalidatePrivateApiCache();
 }
 
 export function persistAuthSession(data: AuthTokenResponse, fallbackName?: string) {
   // Always clear prior taxpayer draft keys before binding the new authenticated user
   clearClientStorage(DRAFT_STORAGE_KEYS);
+  invalidatePrivateApiCache();
   writeClientStorage('access_token', data.access_token);
   const name = data.user?.full_name?.trim() || fallbackName?.trim();
   if (name) {
@@ -53,7 +58,13 @@ export function persistAuthSession(data: AuthTokenResponse, fallbackName?: strin
   }
 }
 
+export function updateStoredAccessToken(accessToken: string) {
+  writeClientStorage('access_token', accessToken);
+  invalidatePrivateApiCache();
+}
+
 export function clearAuthSession() {
+  invalidatePrivateApiCache();
   clearClientStorage([
     'access_token',
     'token',

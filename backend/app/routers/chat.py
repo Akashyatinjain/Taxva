@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from typing import Any, List, Dict, Optional
 from pydantic import BaseModel, Field
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 import logging
 import re
@@ -397,27 +398,47 @@ def get_ca_expert_fallback(query: str, context: Optional[dict] = None) -> str:
 
 @router.get("/sessions")
 def list_chat_sessions(
+    limit: Optional[int] = Query(None, ge=1, le=200),
+    offset: int = Query(0, ge=0),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    sessions = (
+    base_q = (
         db.query(ChatSessionModel)
         .filter(ChatSessionModel.user_id == current_user.id)
         .order_by(ChatSessionModel.updated_at.desc(), ChatSessionModel.id.desc())
-        .all()
     )
+    total_count = base_q.count()
+    if offset:
+        base_q = base_q.offset(offset)
+    if limit is not None:
+        base_q = base_q.limit(limit)
+    sessions = base_q.all()
+
+    session_ids = [s.id for s in sessions]
+    count_map: dict[int, int] = {}
+    if session_ids:
+        rows = (
+            db.query(ChatMessageModel.session_id, func.count(ChatMessageModel.id))
+            .filter(ChatMessageModel.session_id.in_(session_ids))
+            .group_by(ChatMessageModel.session_id)
+            .all()
+        )
+        count_map = {sid: int(cnt) for sid, cnt in rows}
+
     return {
+        "total_count": total_count,
         "sessions": [
             {
                 "id": s.id,
                 "title": s.title,
                 "assessment_year": s.assessment_year,
-                "message_count": db.query(ChatMessageModel).filter(ChatMessageModel.session_id == s.id).count(),
+                "message_count": count_map.get(s.id, 0),
                 "created_at": s.created_at.isoformat() if s.created_at else None,
                 "updated_at": s.updated_at.isoformat() if s.updated_at else None,
             }
             for s in sessions
-        ]
+        ],
     }
 
 

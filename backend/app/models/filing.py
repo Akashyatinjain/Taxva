@@ -1,6 +1,6 @@
 import enum
 import json
-from sqlalchemy import Boolean, Column, Float, Integer, String, Text, DateTime, ForeignKey, UniqueConstraint
+from sqlalchemy import Boolean, Column, Float, Index, Integer, String, Text, DateTime, ForeignKey, UniqueConstraint
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from ..database import Base
@@ -27,6 +27,7 @@ class Filing(Base):
     __tablename__ = "filings"
     __table_args__ = (
         UniqueConstraint("user_id", "assessment_year", name="uq_filing_user_ay"),
+        Index("ix_filings_user_ay", "user_id", "assessment_year"),
     )
 
     id = Column(Integer, primary_key=True, index=True)

@@ -19,10 +19,15 @@ if database_url.get_backend_name() == "sqlite":
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
 else:
+    connect_args = {"connect_timeout": 10} if database_url.startswith("postgresql") else {}
     engine = create_engine(
         database_url,
         pool_pre_ping=True,
         pool_recycle=300,
+        pool_size=5,
+        max_overflow=10,
+        pool_timeout=30,
+        connect_args=connect_args,
     )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

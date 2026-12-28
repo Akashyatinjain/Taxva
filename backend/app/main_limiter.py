@@ -24,6 +24,24 @@ limiter = Limiter(key_func=get_client_ip, default_limits=["60/minute"])
 
 _dep_lock = threading.Lock()
 _dep_buckets: dict[str, deque[float]] = {}
+_last_prune_at: float = 0.0
+_PRUNE_INTERVAL_SECONDS = 300.0
+_MAX_TRACKED_BUCKETS = 2000
+
+
+def _prune_dep_buckets(now: float, cutoff: float) -> None:
+    global _last_prune_at
+    if (now - _last_prune_at) < _PRUNE_INTERVAL_SECONDS and len(_dep_buckets) <= _MAX_TRACKED_BUCKETS:
+        return
+    stale_keys = []
+    for key, bucket in _dep_buckets.items():
+        while bucket and bucket[0] <= cutoff:
+            bucket.popleft()
+        if not bucket:
+            stale_keys.append(key)
+    for key in stale_keys:
+        del _dep_buckets[key]
+    _last_prune_at = now
 
 
 def rate_limit_dep(max_calls: int, window_seconds: int = 60):
@@ -39,8 +57,9 @@ def rate_limit_dep(max_calls: int, window_seconds: int = 60):
         now = time.monotonic()
         client_key = f"{get_client_ip(request)}:{request.url.path}"
         with _dep_lock:
-            q = _dep_buckets.setdefault(client_key, deque())
             cutoff = now - window_seconds
+            _prune_dep_buckets(now, cutoff)
+            q = _dep_buckets.setdefault(client_key, deque())
             while q and q[0] <= cutoff:
                 q.popleft()
             if len(q) >= max_calls:

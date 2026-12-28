@@ -1,10 +1,21 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { normalizeEmail, serializeUser, signAccessToken, verifyPassword } from '@/lib/server-auth';
+import { checkRateLimit, extractClientIp } from '@/lib/rate-limit';
+import {
+  normalizeEmail,
+  recordNextAuditLog,
+  serializeUser,
+  signAccessToken,
+  verifyDummyPassword,
+  verifyPassword,
+} from '@/lib/server-auth';
 
 export const runtime = 'nodejs';
 
 export async function POST(request: Request) {
+  const rateLimited = checkRateLimit(request, 'auth:login', 10, 60_000);
+  if (rateLimited) return rateLimited;
+
   try {
     const contentType = request.headers.get('content-type') || '';
     let rawEmail = '';
@@ -34,6 +45,9 @@ export async function POST(request: Request) {
         id: true,
         email: true,
         fullName: true,
+        role: true,
+        authProvider: true,
+        emailVerified: true,
         hashedPassword: true,
         isActive: true,
         tokenVersion: true,
@@ -41,7 +55,29 @@ export async function POST(request: Request) {
       },
     });
 
-    if (!user || !(await verifyPassword(password, user.hashedPassword))) {
+    const ipAddress = extractClientIp(request);
+    if (!user) {
+      await verifyDummyPassword(password);
+      await recordNextAuditLog({
+        action: 'auth.login_failed',
+        resource: 'auth',
+        detail: 'reason=unknown_email',
+        ipAddress,
+      });
+      return NextResponse.json(
+        { detail: 'Incorrect email or password' },
+        { status: 401, headers: { 'WWW-Authenticate': 'Bearer' } },
+      );
+    }
+
+    if (!(await verifyPassword(password, user.hashedPassword))) {
+      await recordNextAuditLog({
+        userId: user.id,
+        action: 'auth.login_failed',
+        resource: 'auth',
+        detail: 'reason=invalid_password',
+        ipAddress,
+      });
       return NextResponse.json(
         { detail: 'Incorrect email or password' },
         { status: 401, headers: { 'WWW-Authenticate': 'Bearer' } },
@@ -51,6 +87,14 @@ export async function POST(request: Request) {
     if (!user.isActive) {
       return NextResponse.json({ detail: 'Incorrect email or password' }, { status: 401 });
     }
+
+    await recordNextAuditLog({
+      userId: user.id,
+      action: 'auth.login',
+      resource: 'auth',
+      detail: 'provider=email',
+      ipAddress,
+    });
 
     const accessToken = await signAccessToken(user.email, user.tokenVersion);
     return NextResponse.json({

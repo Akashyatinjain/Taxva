@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.assessment_year import current_assessment_year, validate_assessment_year
+from app.core.audit import record_audit
 from app.database import get_db
 from app.main_limiter import rate_limit_dep
 from app.models.ais_record import AisRecord
@@ -210,6 +211,8 @@ def list_ais_records(
     assessment_year: Optional[str] = Query(None),
     category: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
+    limit: Optional[int] = Query(None, ge=1, le=500),
+    offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -231,11 +234,15 @@ def list_ais_records(
             if q in r.description.lower() or (r.source_name and q in r.source_name.lower())
         ]
 
+    total_count = len(filtered)
+    paginated = filtered[offset : offset + limit] if limit is not None else filtered[offset:]
+
     profile = db.query(TaxProfile).filter(TaxProfile.user_id == current_user.id).first()
     reconciliation = _compute_reconciliation(all_records, profile)
 
     return {
         "assessment_year": ay,
+        "total_count": total_count,
         "records": [
             {
                 "id": r.id,
@@ -249,7 +256,7 @@ def list_ais_records(
                 "transaction_date": r.transaction_date,
                 "reconciliation_status": r.reconciliation_status,
             }
-            for r in filtered
+            for r in paginated
         ],
         "reconciliation": reconciliation,
     }
@@ -281,6 +288,13 @@ def apply_ais_records_to_draft(
     if payload.action == "ignore":
         for rec in records:
             rec.reconciliation_status = "ignored"
+        record_audit(
+            db,
+            user_id=current_user.id,
+            action="ais.ignore",
+            resource="ais",
+            detail=f"ay={ay} count={len(records)}",
+        )
         db.commit()
         return {"message": f"Marked {len(records)} item(s) as ignored."}
 
@@ -312,6 +326,13 @@ def apply_ais_records_to_draft(
 
     profile.review_confirmed = False
     profile.data_version = (getattr(profile, "data_version", 1) or 1) + 1
+    record_audit(
+        db,
+        user_id=current_user.id,
+        action="ais.apply",
+        resource="ais",
+        detail=f"ay={ay} count={len(records)} interest={applied_interest:.0f} dividend={applied_dividend:.0f} tds={applied_tds:.0f}",
+    )
     db.query(TaxComputation).filter(TaxComputation.user_id == current_user.id).update(
         {"is_stale": True}, synchronize_session=False
     )

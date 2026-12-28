@@ -215,6 +215,15 @@ def initiate_payment(
         user_id=current_user.id,
     )
 
+    from app.core.audit import record_audit
+    record_audit(
+        db,
+        user_id=current_user.id,
+        action="payment.initiate",
+        resource="payment",
+        detail=f"txnid={txnid} plan={payload.plan_id} ay={payload.assessment_year} amount={plan.amount:.2f}",
+    )
+
     db.commit()
     return {
         "success": True,
@@ -277,6 +286,14 @@ async def payu_success_callback(request: Request, db: Session = Depends(get_db))
         payment_record.payu_mode = payload.get("mode")
         payment_record.payu_bank_ref_num = payload.get("bank_ref_num")
         payment_record.receipt_number = f"RCPT-{payment_record.id:06d}"
+        from app.core.audit import record_audit
+        record_audit(
+            db,
+            user_id=payment_record.user_id,
+            action="payment.settled",
+            resource="payment",
+            detail=f"txnid={txnid} mode={payload.get('mode')}",
+        )
         db.commit()
 
     order = payment_record.order
@@ -383,6 +400,14 @@ async def verify_payment_server_to_server(
         payment_record.payu_bank_ref_num = txn_details.get("bank_ref_num")
         payment_record.s2s_verified_at = datetime.now(timezone.utc)
         payment_record.receipt_number = f"RCPT-{payment_record.id:06d}"
+        from app.core.audit import record_audit
+        record_audit(
+            db,
+            user_id=current_user.id,
+            action="payment.verify_s2s",
+            resource="payment",
+            detail=f"txnid={txnid} status=success",
+        )
         db.commit()
     elif gw_status in ("failure", "failed"):
         payment_record.status = "failed"

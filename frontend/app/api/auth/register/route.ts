@@ -1,13 +1,17 @@
 import { NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { hashPassword, normalizeEmail, serializeUser, signAccessToken } from '@/lib/server-auth';
+import { checkRateLimit, extractClientIp } from '@/lib/rate-limit';
+import { hashPassword, normalizeEmail, recordNextAuditLog, serializeUser, signAccessToken } from '@/lib/server-auth';
 
 export const runtime = 'nodejs';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(request: Request) {
+  const rateLimited = checkRateLimit(request, 'auth:register', 5, 60_000);
+  if (rateLimited) return rateLimited;
+
   try {
     const body = await request.json().catch(() => null);
     if (!body || typeof body !== 'object') {
@@ -61,9 +65,20 @@ export async function POST(request: Request) {
         id: true,
         email: true,
         fullName: true,
+        role: true,
+        authProvider: true,
+        emailVerified: true,
         isActive: true,
         createdAt: true,
       },
+    });
+
+    await recordNextAuditLog({
+      userId: created.id,
+      action: 'auth.register',
+      resource: 'auth',
+      detail: 'provider=email',
+      ipAddress: extractClientIp(request),
     });
 
     const serialized = serializeUser(created);

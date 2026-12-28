@@ -14,6 +14,7 @@ import {
   Download,
   FileJson,
   FileText,
+  KeyRound,
   LayoutDashboard,
   Lightbulb,
   LogOut,
@@ -29,11 +30,21 @@ import {
   X,
 } from 'lucide-react';
 import { Logo } from '@/components/Logo';
-import { clearAuthSession, clearDraftStorage, fetchAuthEndpoint, getApiBaseUrl, getAuthToken } from '@/lib/auth-client';
+import {
+  clearAuthSession,
+  clearDraftStorage,
+  extractApiError,
+  fetchAuthEndpoint,
+  getApiBaseUrl,
+  getAuthToken,
+  updateStoredAccessToken,
+} from '@/lib/auth-client';
 import { DashboardNameContext } from '@/lib/dashboard-profile';
 import { SUPPORTED_ASSESSMENT_YEARS, useSelectedAssessmentYear } from '@/lib/assessmentYear';
 import { useStorageItem, writeClientStorage } from '@/lib/format';
+import { cachedPrivateJsonFetch } from '@/lib/request-cache';
 import { notifyWorkflowUpdated, useWorkflowState } from '@/lib/workflow';
+import { Alert, Button, Dialog, FormField, Input } from '@/components/ui';
 import { cn } from '@/lib/utils';
 
 const navGroups = [
@@ -96,7 +107,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const storedPan = useStorageItem('verified_pan');
   const [apiName, setApiName] = useState<string | null>(null);
   const [apiEmail, setApiEmail] = useState<string | null>(null);
+  const [apiRole, setApiRole] = useState<string>('user');
+  const [apiProvider, setApiProvider] = useState<string>('email');
   const [apiPan, setApiPan] = useState<string | null>(null);
+
+  const [securityOpen, setSecurityOpen] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [pwLoading, setPwLoading] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwSuccess, setPwSuccess] = useState<string | null>(null);
 
   const { workflow, refresh: refreshWorkflow } = useWorkflowState(selectedAy);
 
@@ -154,6 +175,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           if (controller.signal.aborted || getAuthToken() !== token) return;
           const resolvedName = data.full_name || data.email?.split('@')[0] || 'Taxpayer';
           setApiName(resolvedName);
+          if (data.role) setApiRole(String(data.role));
+          if (data.auth_provider) setApiProvider(String(data.auth_provider));
           if (data.full_name) writeClientStorage('account_name', data.full_name);
           if (data.email) {
             setApiEmail(data.email);
@@ -166,11 +189,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       })
       .catch(() => {});
 
-    fetch(`${getApiBaseUrl()}/api/profile`, {
-      headers: { Authorization: `Bearer ${token}` },
+    cachedPrivateJsonFetch<{ pan?: string | null }>(`${getApiBaseUrl()}/api/profile`, token, {
+      ttlMs: 12_000,
       signal: controller.signal,
     })
-      .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!controller.signal.aborted && data?.pan) {
           setApiPan(data.pan);
@@ -226,6 +248,58 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
     clearAuthSession();
     router.push('/login');
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwError(null);
+    setPwSuccess(null);
+
+    if (newPassword.length < 8) {
+      setPwError('New password must be at least 8 characters long.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwError('New password and confirmation do not match.');
+      return;
+    }
+
+    const token = getAuthToken();
+    if (!token) {
+      setPwError('Your session has expired. Please log in again.');
+      return;
+    }
+
+    setPwLoading(true);
+    try {
+      const res = await fetchAuthEndpoint('/api/auth/change-password', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          current_password: currentPassword,
+          new_password: newPassword,
+        }),
+      });
+      const payload = await res.json().catch(() => null);
+      if (!res.ok) {
+        setPwError(extractApiError(payload, res.status, 'Unable to update password.'));
+        return;
+      }
+      if (payload?.access_token) {
+        updateStoredAccessToken(payload.access_token);
+      }
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPwSuccess(payload?.message || 'Password updated and other active sessions signed out.');
+    } catch {
+      setPwError('Network error while updating password. Please try again.');
+    } finally {
+      setPwLoading(false);
+    }
   };
 
   const handleResetDraft = async () => {
@@ -681,6 +755,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       </Link>
                     </div>
                     <div className="py-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserMenuOpen(false);
+                          setPwError(null);
+                          setPwSuccess(null);
+                          setSecurityOpen(true);
+                        }}
+                        className="flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-xs font-medium text-[#092645] hover:bg-[#F5F7FA]"
+                      >
+                        <KeyRound className="h-3.5 w-3.5 text-[#F58220]" aria-hidden="true" />
+                        <span>Account &amp; Password Security</span>
+                      </button>
                       <Link
                         href="/trust"
                         onClick={() => setUserMenuOpen(false)}
@@ -711,6 +798,97 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <DashboardNameContext.Provider value={userName}>{children}</DashboardNameContext.Provider>
           </div>
         </main>
+
+        <Dialog
+          open={securityOpen}
+          onClose={() => setSecurityOpen(false)}
+          title="Account & Password Security"
+          description="Review your authenticated account details, update your password, or revoke active sessions across devices."
+        >
+          <div className="space-y-5">
+            <div className="grid gap-3 rounded-lg border border-[#E2E8F0] bg-[#F5F7FA] p-4 sm:grid-cols-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">Signed-In Email</p>
+                <p className="mt-1 truncate text-xs font-semibold text-[#092645]">{userEmail || 'Authenticated Taxpayer'}</p>
+              </div>
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">Auth Method &amp; Role</p>
+                <p className="mt-1 text-xs font-semibold capitalize text-[#092645]">
+                  {apiProvider} • {apiRole}
+                </p>
+              </div>
+            </div>
+
+            {pwError && (
+              <Alert variant="error" title="Password update failed">
+                {pwError}
+              </Alert>
+            )}
+            {pwSuccess && (
+              <Alert variant="success" title="Security updated">
+                {pwSuccess}
+              </Alert>
+            )}
+
+            <form onSubmit={handleChangePassword} className="space-y-3.5">
+              <FormField label="Current Password" htmlFor="sec-current-pw" required>
+                <Input
+                  id="sec-current-pw"
+                  type="password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  required
+                  autoComplete="current-password"
+                  placeholder="Enter current password"
+                />
+              </FormField>
+              <FormField
+                label="New Password"
+                htmlFor="sec-new-pw"
+                required
+                hint="Minimum 8 characters. Updating rotates all active bearer tokens."
+              >
+                <Input
+                  id="sec-new-pw"
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  placeholder="Enter a strong new password"
+                />
+              </FormField>
+              <FormField label="Confirm New Password" htmlFor="sec-confirm-pw" required>
+                <Input
+                  id="sec-confirm-pw"
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  placeholder="Re-enter new password"
+                />
+              </FormField>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleLogout}
+                  className="text-[#B91C1C] hover:bg-[#FEF2F2] hover:text-[#991B1B]"
+                >
+                  <LogOut className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  Sign out all sessions
+                </Button>
+                <Button type="submit" size="sm" loading={pwLoading}>
+                  Update Password
+                </Button>
+              </div>
+            </form>
+          </div>
+        </Dialog>
       </div>
     </div>
   );

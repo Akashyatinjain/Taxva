@@ -2,7 +2,8 @@ import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { prisma } from '@/lib/prisma';
-import { hashPassword, normalizeEmail, serializeUser, signAccessToken } from '@/lib/server-auth';
+import { checkRateLimit, extractClientIp } from '@/lib/rate-limit';
+import { hashPassword, normalizeEmail, recordNextAuditLog, serializeUser, signAccessToken } from '@/lib/server-auth';
 
 export const runtime = 'nodejs';
 
@@ -23,6 +24,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const rateLimited = checkRateLimit(request, 'auth:google', 15, 60_000);
+  if (rateLimited) return rateLimited;
+
   try {
     const clientId = resolveGoogleClientId();
     if (!clientId || clientId.includes('REPLACE_ME')) {
@@ -80,6 +84,7 @@ export async function POST(request: Request) {
         id: true,
         email: true,
         fullName: true,
+        role: true,
         isActive: true,
         authProvider: true,
         emailVerified: true,
@@ -104,6 +109,7 @@ export async function POST(request: Request) {
           id: true,
           email: true,
           fullName: true,
+          role: true,
           isActive: true,
           authProvider: true,
           emailVerified: true,
@@ -130,6 +136,7 @@ export async function POST(request: Request) {
             id: true,
             email: true,
             fullName: true,
+            role: true,
             isActive: true,
             authProvider: true,
             emailVerified: true,
@@ -139,6 +146,14 @@ export async function POST(request: Request) {
         });
       }
     }
+
+    await recordNextAuditLog({
+      userId: user.id,
+      action: 'auth.google_login',
+      resource: 'auth',
+      detail: 'provider=google',
+      ipAddress: extractClientIp(request),
+    });
 
     const accessToken = await signAccessToken(user.email, user.tokenVersion);
     return NextResponse.json({
