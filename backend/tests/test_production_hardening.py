@@ -1,5 +1,4 @@
 from collections import deque
-import time
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -146,17 +145,27 @@ def test_request_context_headers_validation_and_readiness(client):
 
 
 def test_rate_limiter_prunes_stale_buckets():
+    import app.main_limiter as ml
+
     _dep_buckets.clear()
-    now = time.monotonic()
+    # Test both cold-boot monotonic uptime (< 300s) and expired prune interval
+    now = 44.0
     _dep_buckets["10.0.0.1:/old"] = deque([now - 500.0])
     _dep_buckets["10.0.0.2:/fresh"] = deque([now - 1.0])
 
-    import app.main_limiter as ml
-    ml._last_prune_at = 0.0
+    ml._last_prune_at = None
     _prune_dep_buckets(now, now - 60.0)
 
     assert "10.0.0.1:/old" not in _dep_buckets
     assert "10.0.0.2:/fresh" in _dep_buckets
+
+    # Subsequent elapsed-interval prune when uptime > prune interval
+    later = now + ml._PRUNE_INTERVAL_SECONDS + 1.0
+    _dep_buckets["10.0.0.3:/expired"] = deque([later - 120.0])
+    _prune_dep_buckets(later, later - 60.0)
+    assert "10.0.0.3:/expired" not in _dep_buckets
+    assert "10.0.0.2:/fresh" not in _dep_buckets
+    ml._last_prune_at = None
     _dep_buckets.clear()
 
 

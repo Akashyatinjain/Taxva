@@ -24,14 +24,18 @@ limiter = Limiter(key_func=get_client_ip, default_limits=["60/minute"])
 
 _dep_lock = threading.Lock()
 _dep_buckets: dict[str, deque[float]] = {}
-_last_prune_at: float = 0.0
+_last_prune_at: float | None = None
 _PRUNE_INTERVAL_SECONDS = 300.0
 _MAX_TRACKED_BUCKETS = 2000
 
 
 def _prune_dep_buckets(now: float, cutoff: float) -> None:
     global _last_prune_at
-    if (now - _last_prune_at) < _PRUNE_INTERVAL_SECONDS and len(_dep_buckets) <= _MAX_TRACKED_BUCKETS:
+    if (
+        _last_prune_at is not None
+        and (now - _last_prune_at) < _PRUNE_INTERVAL_SECONDS
+        and len(_dep_buckets) <= _MAX_TRACKED_BUCKETS
+    ):
         return
     stale_keys = []
     for key, bucket in _dep_buckets.items():
