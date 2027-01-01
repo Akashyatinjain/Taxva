@@ -1,8 +1,8 @@
 FROM node:24-alpine AS base
+RUN apk add --no-cache libc6-compat openssl
 
 # 1. Install dependencies only when needed
 FROM base AS deps
-RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
 COPY package.json package-lock.json* ./
