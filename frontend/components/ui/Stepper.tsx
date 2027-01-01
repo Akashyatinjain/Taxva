@@ -25,35 +25,40 @@ export function Stepper({
 }) {
   return (
     <nav aria-label="Filing workflow steps" className={cn('w-full', className)}>
-      <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      <ol className="grid grid-cols-2 divide-x divide-y divide-[#E2E8F0] overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(9,38,69,0.04)] sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
         {steps.map((step, index) => {
           const isComplete = completedIndices.includes(index) || index < activeStepIndex;
           const isCurrent = index === activeStepIndex;
           const content = (
             <div
               className={cn(
-                'flex h-full items-center gap-2.5 rounded-lg border px-3 py-2.5 transition-colors',
+                'relative flex h-full items-center gap-2.5 px-3.5 py-3 transition-colors',
                 isCurrent
-                  ? 'border-[#F58220] bg-[#FFF2E6] text-[#092645]'
+                  ? 'bg-[#FFF2E6]/65 text-[#092645] after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-[#F58220]'
                   : isComplete
-                  ? 'border-[#E2E8F0] bg-[#F5F7FA] text-[#092645]'
-                  : 'border-[#E2E8F0] bg-white text-[#64748B]',
+                  ? 'bg-[#F5F7FA]/60 text-[#092645] hover:bg-[#F5F7FA]'
+                  : 'bg-white text-[#64748B] hover:bg-[#F5F7FA]/45',
               )}
             >
               <span
                 className={cn(
-                  'grid size-6 shrink-0 place-items-center rounded-md text-xs font-bold',
+                  'grid size-6 shrink-0 place-items-center rounded-md text-[11px] font-bold',
                   isCurrent
                     ? 'bg-[#F58220] text-[#092645]'
                     : isComplete
                     ? 'bg-[#092645] text-white'
-                    : 'bg-[#F5F7FA] text-[#64748B]',
+                    : 'border border-[#E2E8F0] bg-white text-[#64748B]',
                 )}
               >
                 {isComplete && !isCurrent ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : index + 1}
               </span>
               <div className="min-w-0">
-                <p className={cn('truncate text-xs font-bold', isCurrent || isComplete ? 'text-[#092645]' : 'text-[#475569]')}>
+                <p
+                  className={cn(
+                    'truncate text-xs font-bold',
+                    isCurrent || isComplete ? 'text-[#092645]' : 'text-[#475569]',
+                  )}
+                >
                   {step.label}
                 </p>
                 {step.description && <p className="truncate text-[11px] text-[#64748B]">{step.description}</p>}
@@ -64,7 +69,7 @@ export function Stepper({
           return (
             <li key={step.id} aria-current={isCurrent ? 'step' : undefined}>
               {step.href ? (
-                <Link href={step.href} className="block h-full rounded-lg focus-visible:outline-2 focus-visible:outline-[#092645]">
+                <Link href={step.href} className="block h-full focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#092645]">
                   {content}
                 </Link>
               ) : (

@@ -58,58 +58,58 @@ const trustPillars = [
 
 const services = [
   {
+    num: '01',
     icon: FileText,
     title: 'Income Tax Return Filing',
     description:
       'Import single or multi-employer Form 16 PDFs, review salary and TDS details, and prepare ITR-1 returns.',
     href: '/upload',
     action: 'Start ITR Preparation',
-    external: false,
   },
   {
+    num: '02',
     icon: Scale,
     title: 'Individual Tax Optimization',
     description:
       'Compare Old and New (Sec 115BAC) regimes with standard deduction, Section 80C, 24(b), and 87A marginal relief.',
     href: '/tax-calculator',
     action: 'Compare Regimes',
-    external: false,
   },
   {
+    num: '03',
     icon: TrendingUp,
     title: 'Capital Gains Assistance',
     description:
       'Automatic ITR-2 scope detection for shares and mutual funds with quote-based review options.',
     href: '/pricing#plan-1',
     action: 'Explore Investment Filing',
-    external: false,
   },
   {
+    num: '04',
     icon: UserCheck,
     title: 'Expert CA Assistance',
     description:
       'Choose full expert-assisted filing or schedule a 30-minute live guidance call via PayU checkout.',
     href: '/pricing',
     action: 'View Expert Options',
-    external: false,
   },
   {
+    num: '05',
     icon: Layers,
     title: 'Business & GST Workspace',
     description:
       'Test GSTR-1 sales summaries, GSTR-2B invoice matching, and GSTR-3B review with sample data.',
     href: '/gst-filing',
     action: 'Open GST Preview',
-    external: false,
   },
   {
+    num: '06',
     icon: Calculator,
     title: 'Advance Tax & Planning',
     description:
       'Calculate quarterly advance tax instalments, HRA exemptions, NPS contributions, and SIP projections.',
     href: '/advance-tax-calculator',
     action: 'Open Advance Tax Tool',
-    external: false,
   },
 ];
 
@@ -141,14 +141,14 @@ const howItWorksSteps = [
   {
     step: '03',
     icon: FileCheck2,
-    title: 'Review AI-extracted info',
+    title: 'Review extracted info',
     description: 'Check employer totals, gross salary, Section 80C deductions, and TDS; edit any figure.',
     href: '/review',
   },
   {
     step: '04',
     icon: Scale,
-    title: 'Review tax calculations',
+    title: 'Compare tax regimes',
     description: 'Compare Old and New regime liabilities, rebates, and estimated refund or tax payable.',
     href: '/compare',
   },
@@ -185,11 +185,11 @@ const editorialComparisons = [
 ];
 
 const calculators = [
-  { title: 'Income Tax Calculator', detail: 'Old vs New regime comparison (AY 2026–27 & 2025–26)', href: '/tax-calculator' },
-  { title: 'Advance Tax Calculator', detail: 'Quarterly June, Sept, Dec & March instalment targets', href: '/advance-tax-calculator' },
-  { title: 'HRA Calculator', detail: 'Metro & non-metro Section 10(13A) exemption estimator', href: '/hra-calculator' },
-  { title: 'NPS Calculator', detail: 'Retirement corpus & Sec 80CCD(1B) deduction planner', href: '/nps-calculator' },
-  { title: 'SIP Calculator', detail: 'Systematic investment projection & returns breakdown', href: '/sip-calculator' },
+  { tag: 'Income Tax', title: 'Income Tax Calculator', detail: 'Old vs New regime comparison (AY 2026–27 & 2025–26)', href: '/tax-calculator' },
+  { tag: 'Advance Tax', title: 'Advance Tax Calculator', detail: 'Quarterly June, Sept, Dec & March instalment targets', href: '/advance-tax-calculator' },
+  { tag: 'Sec 10(13A)', title: 'HRA Exemption Calculator', detail: 'Metro & non-metro House Rent Allowance estimator', href: '/hra-calculator' },
+  { tag: 'Sec 80CCD', title: 'NPS Pension Calculator', detail: 'Retirement corpus & Sec 80CCD(1B) deduction planner', href: '/nps-calculator' },
+  { tag: 'Compounding', title: 'SIP Returns Calculator', detail: 'Systematic monthly investment projection & breakdown', href: '/sip-calculator' },
 ];
 
 export default function LandingPage() {
@@ -198,8 +198,8 @@ export default function LandingPage() {
       <PublicHeader />
 
       <main className="flex-1">
-        {/* B. Split-Layout Hero */}
-        <section aria-labelledby="home-title" className="border-b border-[#E2E8F0] bg-white">
+        {/* B. Institutional Split-Layout Hero */}
+        <section aria-labelledby="home-title" className="relative overflow-hidden border-b border-[#E2E8F0] bg-white bg-grid-subtle">
           <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-12 lg:gap-12 lg:px-8 lg:py-20">
             {/* Left Side */}
             <div className="lg:col-span-6">
@@ -208,10 +208,7 @@ export default function LandingPage() {
                 <span>Tax &amp; Compliance Platform · AY 2026–27 Ready</span>
               </div>
 
-              <h1
-                id="home-title"
-                className="hero-title mt-5 text-[#092645]"
-              >
+              <h1 id="home-title" className="hero-title mt-5 text-[#092645]">
                 Simplifying Taxes.{' '}
                 <span className="text-[#153B60]">Empowering Your Future.</span>
               </h1>
@@ -234,7 +231,7 @@ export default function LandingPage() {
                 </Link>
               </div>
 
-              <ul className="mt-8 grid gap-3 border-t border-[#E2E8F0] pt-6 text-xs font-medium text-[#475569] sm:grid-cols-3 sm:text-sm">
+              <ul className="mt-8 grid gap-3 border-t border-[#E2E8F0] pt-6 text-xs font-semibold text-[#092645] sm:grid-cols-3 sm:text-sm">
                 <li className="flex items-center gap-2">
                   <Check className="h-4 w-4 shrink-0 text-[#F58220]" aria-hidden="true" />
                   <span>Multi-Form 16 Parsing</span>
@@ -250,30 +247,30 @@ export default function LandingPage() {
               </ul>
             </div>
 
-            {/* Right Side: Authentic Product Preview */}
+            {/* Right Side: Institutional Product Frame */}
             <div className="lg:col-span-6">
-              <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-[0_14px_34px_rgba(9,38,69,0.08)]">
-                {/* Preview Window Header */}
-                <div className="flex items-center justify-between gap-3 bg-[#092645] px-5 py-3.5 text-white">
+              <div className="overflow-hidden rounded-xl border border-[#CBD5E1] bg-white shadow-[0_18px_42px_-16px_rgba(9,38,69,0.16)]">
+                {/* Browser / App Frame Header */}
+                <div className="flex items-center justify-between gap-3 border-b border-[#153B60] bg-[#092645] px-5 py-3.5 text-white">
                   <div className="flex items-center gap-2.5">
                     <span className="grid size-7 place-items-center rounded-md bg-[#F58220] text-[#092645]">
                       <FileText className="h-4 w-4" aria-hidden="true" />
                     </span>
                     <div>
                       <p className="font-heading text-xs font-bold tracking-wide sm:text-sm">
-                        {BRAND_NAME} Tax Filing Workspace
+                        {BRAND_NAME} Tax Workspace
                       </p>
-                      <p className="text-[11px] text-slate-300">Assessment Year 2026–27 · ITR-1 Preview</p>
+                      <p className="text-[11px] text-slate-300">Assessment Year 2026–27 · ITR-1 Sahaj</p>
                     </div>
                   </div>
-                  <span className="rounded-md bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-slate-200">
+                  <span className="rounded border border-white/15 bg-[#153B60] px-2.5 py-1 text-[11px] font-semibold text-slate-200">
                     Sample Preview
                   </span>
                 </div>
 
                 <div className="space-y-4 p-5 sm:p-6">
-                  {/* Step Progress Strip */}
-                  <div className="grid grid-cols-2 gap-1.5 text-center text-[11px] font-semibold sm:grid-cols-4">
+                  {/* Connected 4-Stage Pipeline Bar */}
+                  <div className="grid grid-cols-2 divide-x divide-y divide-[#E2E8F0] overflow-hidden rounded-lg border border-[#E2E8F0] text-center text-[11px] font-semibold sm:grid-cols-4 sm:divide-y-0">
                     {[
                       { label: '1. Form 16', state: 'done' },
                       { label: '2. Review', state: 'done' },
@@ -284,10 +281,10 @@ export default function LandingPage() {
                         key={s.label}
                         className={
                           s.state === 'active'
-                            ? 'rounded-md border border-[#F58220] bg-[#FFF2E6] py-1.5 text-[#092645]'
+                            ? 'border-b-2 border-b-[#F58220] bg-[#FFF2E6]/70 py-2 text-[#092645]'
                             : s.state === 'done'
-                            ? 'rounded-md border border-[#E2E8F0] bg-[#F5F7FA] py-1.5 text-[#092645]'
-                            : 'rounded-md border border-[#E2E8F0] bg-white py-1.5 text-[#64748B]'
+                            ? 'bg-[#F5F7FA] py-2 text-[#092645]'
+                            : 'bg-white py-2 text-[#64748B]'
                         }
                       >
                         {s.label}
@@ -295,65 +292,74 @@ export default function LandingPage() {
                     ))}
                   </div>
 
-                  {/* Extracted Document Preview */}
-                  <div className="rounded-lg border border-[#E2E8F0] bg-[#F5F7FA] p-4">
-                    <div className="flex items-center justify-between gap-2">
+                  {/* Extracted Summary Ledger */}
+                  <div className="overflow-hidden rounded-lg border border-[#E2E8F0] bg-[#F5F7FA]">
+                    <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white px-4 py-2.5">
                       <span className="text-xs font-bold text-[#092645]">Document Processing Summary</span>
-                      <span className="badge badge-success">Form 16 PDF Read</span>
+                      <span className="badge badge-success">Form 16 Parsed</span>
                     </div>
-                    <div className="mt-3 grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-3 sm:gap-3">
-                      <div className="rounded-md border border-[#E2E8F0] bg-white p-2.5">
+                    <div className="grid grid-cols-3 divide-x divide-[#E2E8F0]">
+                      <div className="p-3">
                         <span className="block text-[11px] text-[#64748B]">Gross Salary</span>
-                        <span className="mt-0.5 block font-heading text-sm font-bold text-[#092645] tabular-nums">
+                        <span className="mt-0.5 block font-heading text-xs font-extrabold text-[#092645] tabular-nums sm:text-sm">
                           ₹14,50,000
                         </span>
                       </div>
-                      <div className="rounded-md border border-[#E2E8F0] bg-white p-2.5">
+                      <div className="p-3">
                         <span className="block text-[11px] text-[#64748B]">Sec 80C</span>
-                        <span className="mt-0.5 block font-heading text-sm font-bold text-[#092645] tabular-nums">
+                        <span className="mt-0.5 block font-heading text-xs font-extrabold text-[#092645] tabular-nums sm:text-sm">
                           ₹1,50,000
                         </span>
                       </div>
-                      <div className="rounded-md border border-[#E2E8F0] bg-white p-2.5">
+                      <div className="p-3">
                         <span className="block text-[11px] text-[#64748B]">TDS Credit</span>
-                        <span className="mt-0.5 block font-heading text-sm font-bold text-[#092645] tabular-nums">
+                        <span className="mt-0.5 block font-heading text-xs font-extrabold text-[#092645] tabular-nums sm:text-sm">
                           ₹92,000
                         </span>
                       </div>
                     </div>
                   </div>
 
-                  {/* Regime Comparison Preview */}
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="rounded-lg border-2 border-[#092645] bg-white p-3.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-[#092645]">New Regime</span>
-                        <span className="rounded bg-[#FFF2E6] px-2 py-0.5 text-[10px] font-bold text-[#9A4A07]">
-                          Lower Tax
-                        </span>
-                      </div>
-                      <p className="mt-2 font-heading text-xl font-extrabold text-[#092645] tabular-nums">
-                        ₹92,586
-                      </p>
-                      <p className="mt-1 text-[11px] text-[#64748B]">On ₹14.5L salary + ₹18.5k interest, ₹75k std. &amp; 4% cess</p>
+                  {/* Side-by-Side Regime Visual Comparison */}
+                  <div className="rounded-lg border border-[#E2E8F0] bg-white p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                        Regime Tax Comparison
+                      </span>
+                      <span className="rounded bg-[#FFF2E6] px-2 py-0.5 text-[11px] font-bold text-[#9A4A07]">
+                        New Regime Saves ₹1,08,186
+                      </span>
                     </div>
 
-                    <div className="rounded-lg border border-[#E2E8F0] bg-[#F5F7FA] p-3.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold text-[#475569]">Old Regime</span>
-                        <span className="text-[11px] font-medium text-[#64748B]">With 80C</span>
+                    <div className="mt-3.5 space-y-3">
+                      <div>
+                        <div className="flex items-baseline justify-between text-xs">
+                          <span className="font-bold text-[#092645]">New Regime (Sec 115BAC)</span>
+                          <span className="font-heading text-base font-extrabold text-[#092645] tabular-nums">₹92,586</span>
+                        </div>
+                        <div className="mt-1.5 h-2 w-full overflow-hidden rounded bg-[#E2E8F0]">
+                          <div className="h-full w-[46%] rounded bg-[#F58220]" />
+                        </div>
+                        <p className="mt-1 text-[11px] text-[#64748B]">₹75k std. deduction + updated slabs + 4% cess</p>
                       </div>
-                      <p className="mt-2 font-heading text-xl font-bold text-[#475569] tabular-nums">
-                        ₹2,00,772
-                      </p>
-                      <p className="mt-1 text-[11px] text-[#64748B]">Standard ₹50,000 + ₹1,50,000 Sec 80C</p>
+
+                      <div>
+                        <div className="flex items-baseline justify-between text-xs">
+                          <span className="font-semibold text-[#475569]">Old Regime (With 80C)</span>
+                          <span className="font-heading text-base font-bold text-[#475569] tabular-nums">₹2,00,772</span>
+                        </div>
+                        <div className="mt-1.5 h-2 w-full overflow-hidden rounded bg-[#E2E8F0]">
+                          <div className="h-full w-full rounded bg-[#153B60]" />
+                        </div>
+                        <p className="mt-1 text-[11px] text-[#64748B]">₹50k std. deduction + ₹1,50,000 Sec 80C</p>
+                      </div>
                     </div>
                   </div>
 
                   <p className="text-right text-[11px] text-[#64748B]">
-                    Illustrative preview using sample figures. Try with your own numbers in the{' '}
+                    Sample figures for preview. Run your own calculation in the{' '}
                     <Link href="/tax-calculator" className="font-semibold text-[#092645] underline">
-                      calculator
+                      Tax Estimator
                     </Link>
                     .
                   </p>
@@ -363,56 +369,61 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* C. Trust and Credibility Section */}
-        <section aria-labelledby="trust-title" className="border-b border-[#E2E8F0] bg-[#F5F7FA] py-10">
+        {/* C. Trust & Credibility Unified Ledger Strip */}
+        <section aria-labelledby="trust-title" className="border-b border-[#E2E8F0] bg-[#F5F7FA] py-8">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <h2 id="trust-title" className="sr-only">
               Platform security and reliability standards
             </h2>
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="grid divide-y divide-[#E2E8F0] overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(9,38,69,0.03)] sm:grid-cols-2 sm:divide-x lg:grid-cols-5 lg:divide-y-0">
               {trustPillars.map(({ icon: Icon, title, detail }) => (
-                <div key={title} className="flex items-start gap-3">
-                  <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg border border-[#E2E8F0] bg-white text-[#092645]">
-                    <Icon className="h-4 w-4 text-[#F58220]" aria-hidden="true" />
-                  </span>
-                  <div>
-                    <h3 className="font-heading text-sm font-bold text-[#092645]">{title}</h3>
-                    <p className="mt-1 text-xs leading-relaxed text-[#475569]">{detail}</p>
+                <div key={title} className="p-4 sm:p-5">
+                  <div className="flex items-center gap-2">
+                    <Icon className="h-4 w-4 shrink-0 text-[#F58220]" aria-hidden="true" />
+                    <h3 className="font-heading text-xs font-bold text-[#092645] sm:text-sm">{title}</h3>
                   </div>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">{detail}</p>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* D. Services Section */}
+        {/* D. Services Architectural Matrix */}
         <section id="services" aria-labelledby="services-title" className="scroll-mt-20 py-16 lg:py-20">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="max-w-2xl">
-              <span className="badge badge-navy">Services &amp; Capabilities</span>
-              <h2 id="services-title" className="section-title mt-3 text-[#092645]">
-                Complete tax preparation and compliance tools
-              </h2>
-              <p className="mt-3 text-base text-[#475569]">
-                Every service connects directly to an active workflow, calculator, or specialist enquiry desk.
-              </p>
+            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+              <div className="max-w-2xl">
+                <span className="badge badge-navy">Services &amp; Capabilities</span>
+                <h2 id="services-title" className="section-title mt-3 text-[#092645]">
+                  Complete tax preparation and compliance tools
+                </h2>
+                <p className="mt-3 text-base text-[#475569]">
+                  Every service connects directly to an active workflow, calculator, or specialist enquiry desk.
+                </p>
+              </div>
+              <Link href="/pricing" className="btn-secondary shrink-0 self-start md:self-auto">
+                <span>View Pricing &amp; Plans</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
             </div>
 
-            <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {services.map(({ icon: Icon, title, description, href, action }) => (
+            <div className="mt-10 grid gap-px overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#E2E8F0] shadow-[0_1px_2px_rgba(9,38,69,0.04)] md:grid-cols-2 lg:grid-cols-3">
+              {services.map(({ num, icon: Icon, title, description, href, action }) => (
                 <Link
                   key={title}
                   href={href}
-                  className="card-interactive group flex flex-col justify-between p-6"
+                  className="group flex flex-col justify-between border-t-2 border-t-transparent bg-white p-6 transition-all hover:border-t-[#F58220] hover:bg-[#F5F7FA]/45 sm:p-7"
                 >
                   <div>
-                    <span className="grid size-10 place-items-center rounded-lg border border-[#E2E8F0] bg-[#F5F7FA] text-[#092645] transition-colors group-hover:border-[#F58220]/40 group-hover:bg-[#FFF2E6]">
-                      <Icon className="h-5 w-5" aria-hidden="true" />
-                    </span>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-mono text-xs font-bold tracking-wider text-[#64748B]">{num}</span>
+                      <Icon className="h-5 w-5 text-[#153B60] transition-colors group-hover:text-[#F58220]" aria-hidden="true" />
+                    </div>
                     <h3 className="mt-4 font-heading text-lg font-bold text-[#092645]">{title}</h3>
                     <p className="mt-2 text-sm leading-relaxed text-[#475569]">{description}</p>
                   </div>
-                  <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-[#092645] group-hover:underline">
+                  <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[#092645] group-hover:underline">
                     <span>{action}</span>
                     <ArrowRight className="h-4 w-4 text-[#F58220] transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                   </span>
@@ -420,12 +431,14 @@ export default function LandingPage() {
               ))}
             </div>
 
-            {/* Other Compliance Enquiries Strip */}
-            <div className="mt-8 rounded-xl border border-[#E2E8F0] bg-[#F5F7FA] p-5 sm:p-6">
+            {/* Specialist Compliance Enquiries Strip */}
+            <div className="mt-8 rounded-xl border border-[#153B60] bg-[#092645] p-5 text-white sm:p-6">
               <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-                <div className="flex items-center gap-2.5">
-                  <Mail className="h-5 w-5 text-[#F58220]" aria-hidden="true" />
-                  <h3 className="font-heading text-sm font-bold text-[#092645] sm:text-base">
+                <div className="flex items-center gap-3">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-[#153B60] text-[#F58220]">
+                    <Mail className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <h3 className="font-heading text-sm font-bold sm:text-base">
                     Need business, TDS, crypto, or CA practice enquiries?
                   </h3>
                 </div>
@@ -434,10 +447,10 @@ export default function LandingPage() {
                     <li key={topic}>
                       <a
                         href={serviceInquiryHref(topic)}
-                        className="inline-flex min-h-[38px] items-center gap-1 rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-semibold text-[#092645] transition-colors hover:border-[#092645]"
+                        className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:border-[#F58220] hover:bg-[#153B60]"
                       >
                         <span>{topic}</span>
-                        <ArrowUpRight className="h-3.5 w-3.5 text-[#64748B]" aria-hidden="true" />
+                        <ArrowUpRight className="h-3.5 w-3.5 text-[#FFA654]" aria-hidden="true" />
                       </a>
                     </li>
                   ))}
@@ -447,7 +460,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* E. How TAXVA Works */}
+        {/* E. How TAXVA Works — Connected Milestone Pipeline */}
         <section id="how-it-works" aria-labelledby="steps-title" className="scroll-mt-20 border-t border-[#E2E8F0] bg-[#F5F7FA] py-16 lg:py-20">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
@@ -460,35 +473,36 @@ export default function LandingPage() {
               </p>
             </div>
 
-            <ol className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-5">
-              {howItWorksSteps.map(({ step, icon: Icon, title, description, href }) => (
-                <li key={step} className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-5">
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className="font-heading text-xs font-extrabold tracking-wider text-[#9A4A07]">
-                        STEP {step}
-                      </span>
-                      <span className="grid size-8 place-items-center rounded-lg bg-[#F5F7FA] text-[#092645]">
-                        <Icon className="h-4 w-4" aria-hidden="true" />
-                      </span>
+            <div className="relative mt-10">
+              <div className="absolute top-6 right-12 left-12 hidden h-px bg-[#CBD5E1] lg:block" aria-hidden="true" />
+              <ol className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+                {howItWorksSteps.map(({ step, icon: Icon, title, description, href }) => (
+                  <li key={step} className="relative flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(9,38,69,0.03)]">
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="inline-flex items-center gap-2 rounded-md border border-[#E2E8F0] bg-[#F5F7FA] px-2.5 py-1 font-mono text-[11px] font-bold text-[#092645]">
+                          STEP {step}
+                        </span>
+                        <Icon className="h-4 w-4 text-[#F58220]" aria-hidden="true" />
+                      </div>
+                      <h3 className="mt-4 font-heading text-base font-bold text-[#092645]">{title}</h3>
+                      <p className="mt-2 text-xs leading-relaxed text-[#475569] sm:text-sm">{description}</p>
                     </div>
-                    <h3 className="mt-4 font-heading text-base font-bold text-[#092645]">{title}</h3>
-                    <p className="mt-2 text-xs leading-relaxed text-[#475569] sm:text-sm">{description}</p>
-                  </div>
-                  <Link
-                    href={href}
-                    className="mt-3 inline-flex min-h-[38px] items-center gap-1 self-start text-xs font-semibold text-[#092645] hover:underline"
-                  >
-                    <span>Open step</span>
-                    <ArrowRight className="h-3.5 w-3.5 text-[#F58220]" aria-hidden="true" />
-                  </Link>
-                </li>
-              ))}
-            </ol>
+                    <Link
+                      href={href}
+                      className="mt-4 inline-flex min-h-[36px] items-center gap-1 self-start text-xs font-semibold text-[#092645] hover:underline"
+                    >
+                      <span>Open step</span>
+                      <ArrowRight className="h-3.5 w-3.5 text-[#F58220]" aria-hidden="true" />
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            </div>
           </div>
         </section>
 
-        {/* F. Why Choose TAXVA (Editorial Layout) */}
+        {/* F. Why Choose TAXVA (Editorial Comparison Table) */}
         <section aria-labelledby="why-title" className="py-16 lg:py-20">
           <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:items-start lg:px-8">
             <div className="lg:col-span-5">
@@ -509,8 +523,8 @@ export default function LandingPage() {
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white lg:col-span-7">
-              <div className="hidden grid-cols-12 border-b border-[#E2E8F0] bg-[#F5F7FA] px-5 py-3 text-xs font-bold uppercase tracking-wider text-[#475569] sm:grid">
+            <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(9,38,69,0.04)] lg:col-span-7">
+              <div className="hidden grid-cols-12 border-b border-[#E2E8F0] bg-[#F5F7FA] px-5 py-3 text-[11px] font-bold uppercase tracking-wider text-[#475569] sm:grid">
                 <div className="col-span-3">Capability</div>
                 <div className="col-span-4">Manual Process</div>
                 <div className="col-span-5 text-[#092645]">{BRAND_NAME} Platform</div>
@@ -520,7 +534,7 @@ export default function LandingPage() {
                   <div key={row.aspect} className="grid grid-cols-1 gap-2 px-5 py-4 sm:grid-cols-12 sm:items-center sm:gap-4">
                     <div className="font-heading font-bold text-[#092645] sm:col-span-3">{row.aspect}</div>
                     <div className="text-xs leading-relaxed text-[#64748B] sm:col-span-4">{row.legacy}</div>
-                    <div className="flex items-start gap-2 text-xs font-medium leading-relaxed text-[#092645] sm:col-span-5 sm:text-sm">
+                    <div className="flex items-start gap-2 text-xs font-semibold leading-relaxed text-[#092645] sm:col-span-5 sm:text-sm">
                       <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#F58220]" aria-hidden="true" />
                       <span>{row.taxva}</span>
                     </div>
@@ -531,13 +545,13 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* G. AI-Powered Filing Showcase */}
+        {/* G. AI-Powered Filing Workbench */}
         <HomeShowcase />
 
         {/* H. Pricing Section */}
         <HomePricing />
 
-        {/* Calculators Quick Access */}
+        {/* Calculators Directory Strip */}
         <section id="calculators" aria-labelledby="calculators-title" className="scroll-mt-20 border-t border-[#E2E8F0] bg-[#F5F7FA] py-14">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -546,25 +560,30 @@ export default function LandingPage() {
                   Tax &amp; financial calculators
                 </h2>
                 <p className="mt-1.5 text-sm text-[#475569]">
-                  Available immediately without signing in.
+                  Run exact statutory estimates immediately without signing in.
                 </p>
               </div>
             </div>
 
-            <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              {calculators.map(({ title, detail, href }) => (
+            <div className="mt-6 divide-y divide-[#E2E8F0] overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(9,38,69,0.04)]">
+              {calculators.map(({ tag, title, detail, href }) => (
                 <Link
                   key={href}
                   href={href}
-                  className="group flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-4 transition-colors hover:border-[#092645]"
+                  className="group flex flex-col justify-between gap-3 px-5 py-4 transition-colors hover:bg-[#F5F7FA] sm:flex-row sm:items-center sm:px-6"
                 >
-                  <div>
-                    <Calculator className="h-5 w-5 text-[#F58220]" aria-hidden="true" />
-                    <h3 className="mt-3 font-heading text-sm font-bold text-[#092645]">{title}</h3>
-                    <p className="mt-1 text-xs leading-relaxed text-[#475569]">{detail}</p>
+                  <div className="flex flex-wrap items-center gap-3 sm:gap-5">
+                    <span className="inline-flex min-w-[92px] items-center justify-center rounded border border-[#E2E8F0] bg-[#F5F7FA] px-2.5 py-1 text-[11px] font-bold text-[#092645]">
+                      {tag}
+                    </span>
+                    <div>
+                      <h3 className="font-heading text-sm font-bold text-[#092645] sm:text-base">{title}</h3>
+                      <p className="text-xs text-[#64748B] sm:text-sm">{detail}</p>
+                    </div>
                   </div>
-                  <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-[#092645] group-hover:underline">
-                    Calculate <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-bold text-[#092645] group-hover:underline sm:text-sm">
+                    <span>Calculate</span>
+                    <ArrowRight className="h-4 w-4 text-[#F58220] transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                   </span>
                 </Link>
               ))}
@@ -588,7 +607,7 @@ export default function LandingPage() {
         </section>
 
         {/* J. Navy Final CTA Section */}
-        <section aria-labelledby="final-cta-title" className="bg-[#092645] py-14 text-white lg:py-16">
+        <section aria-labelledby="final-cta-title" className="border-t border-[#153B60] bg-[#092645] bg-grid-navy py-14 text-white lg:py-16">
           <div className="mx-auto flex max-w-7xl flex-col justify-between gap-8 px-4 sm:px-6 lg:flex-row lg:items-center lg:px-8">
             <div className="max-w-2xl">
               <h2 id="final-cta-title" className="section-title">
@@ -598,7 +617,7 @@ export default function LandingPage() {
                 Upload your Form 16, verify every figure, and compare your Old and New regime tax estimates for AY 2026–27.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <div className="flex shrink-0 flex-wrap items-center gap-3">
               <Link href="/upload" className="btn-primary px-6 py-3">
                 <span>Start Filing Now</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />

@@ -21,7 +21,7 @@ export default function GstFilingPage() {
       <PublicHeader />
 
       <main className="flex-1">
-        <section aria-labelledby="gst-filing-title" className="border-b border-[#E2E8F0] bg-[#092645] text-white">
+        <section aria-labelledby="gst-filing-title" className="relative overflow-hidden border-b border-[#153B60] bg-[#092645] bg-grid-navy text-white">
           <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-12 lg:gap-14 lg:px-8 lg:py-20">
             <div className="lg:col-span-7">
               <div className="inline-flex items-center gap-2 rounded-md border border-[#F58220]/30 bg-[#153B60] px-3 py-1.5 text-xs font-semibold text-[#FFA654]">

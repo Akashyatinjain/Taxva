@@ -587,8 +587,8 @@ export default function TaxSummaryReviewPage() {
             </Link>
           </div>
           <div className="mt-4 overflow-x-auto rounded-lg border border-[#E2E8F0]">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#E2E8F0] bg-[#F5F7FA] text-xs font-bold uppercase tracking-wider text-[#475569]">
+            <table className="table-ledger text-left">
+              <thead>
                 <tr>
                   <th scope="col" className="px-4 py-2.5">Employer</th>
                   <th scope="col" className="px-4 py-2.5 text-right">Salary</th>
@@ -620,7 +620,7 @@ export default function TaxSummaryReviewPage() {
       <div className="grid items-start gap-6 xl:grid-cols-12">
         {/* Left 8 Cols: Tax Summary */}
         <Card className="overflow-hidden xl:col-span-8">
-          <div className="flex flex-col justify-between gap-4 border-b border-[#E2E8F0] bg-[#092645] px-6 py-5 text-white sm:flex-row sm:items-center">
+          <div className="flex flex-col justify-between gap-4 border-b border-[#153B60] bg-[#092645] bg-grid-navy px-6 py-5 text-white sm:flex-row sm:items-center">
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded bg-[#F58220] px-2 py-0.5 text-[11px] font-bold text-[#092645]">
@@ -822,7 +822,7 @@ export default function TaxSummaryReviewPage() {
       </div>
 
       {/* Structured Calculation Details Accordions */}
-      <Card className="space-y-4 p-6">
+      <Card accent="navy" className="space-y-4 p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
           <div>
             <h2 className="font-heading text-lg font-bold text-[#092645]">Your Tax Profile Breakdown</h2>

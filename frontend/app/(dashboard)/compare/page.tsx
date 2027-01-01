@@ -79,7 +79,7 @@ export default function ComparePage() {
           { label: 'Review', href: '/review' },
           { label: 'Compare Regimes' },
         ]}
-        title={`Regime Comparison (${formatAssessmentYearLabel(selectedAy)})`}
+        title={`Regime Comparison · ${formatAssessmentYearLabel(selectedAy)}`}
         subtitle="Compare Old and New (Sec 115BAC) slabs, rebates, and marginal relief, then confirm your chosen regime."
         actions={
           <>
@@ -125,7 +125,7 @@ export default function ComparePage() {
             </div>
           )}
 
-          <div className="flex flex-col justify-between gap-4 rounded-xl bg-[#092645] p-5 text-white sm:flex-row sm:items-center sm:p-6">
+          <div className="flex flex-col justify-between gap-4 rounded-xl border border-[#153B60] bg-[#092645] bg-grid-navy p-5 text-white sm:flex-row sm:items-center sm:p-6">
             <div className="flex items-start gap-3.5">
               <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#F58220] text-[#092645]">
                 <Scale className="h-5 w-5" aria-hidden="true" />
@@ -205,9 +205,12 @@ export default function ComparePage() {
               return (
                 <Card
                   key={regime}
+                  accent={isSelected ? 'orange' : 'none'}
                   className={cn(
-                    'flex min-w-0 flex-col justify-between p-5 transition-colors sm:p-6',
-                    isSelected ? 'border-2 border-[#092645] shadow-md' : 'border border-[#E2E8F0]',
+                    'flex min-w-0 flex-col justify-between p-5 transition-all sm:p-6',
+                    isSelected
+                      ? 'border-[#092645] shadow-[0_8px_24px_-12px_rgba(9,38,69,0.2)]'
+                      : 'border-[#E2E8F0]',
                   )}
                 >
                   <div>

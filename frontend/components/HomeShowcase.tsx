@@ -7,6 +7,7 @@ import {
   Bot,
   Calculator,
   CheckCircle2,
+  ChevronRight,
   FileSearch,
   FileText,
   Scale,
@@ -20,6 +21,7 @@ const features = [
   {
     id: 'form16',
     label: 'Form 16 Extraction',
+    shortDesc: 'Rule-based PDF parsing across up to 5 employers',
     icon: FileText,
     title: 'Multi-employer Form 16 PDF extraction',
     description:
@@ -37,6 +39,7 @@ const features = [
   {
     id: 'income',
     label: 'Income Analysis',
+    shortDesc: 'Consolidated salary, interest & ITR-1 scope',
     icon: FileSearch,
     title: 'Consolidated salary and interest summary',
     description:
@@ -54,6 +57,7 @@ const features = [
   {
     id: 'deductions',
     label: 'Deduction Checks',
+    shortDesc: 'Sec 16(ia), 80C, 24(b) & 80CCD(1B) utilization',
     icon: Sparkles,
     title: 'Chapter VI-A & statutory deduction checks',
     description:
@@ -71,6 +75,7 @@ const features = [
   {
     id: 'capital-gains',
     label: 'Capital Gains Check',
+    shortDesc: 'Automatic ITR-2 scope gate for investments',
     icon: ShieldAlert,
     title: 'Automatic capital gains & ITR-2 scope gate',
     description:
@@ -88,6 +93,7 @@ const features = [
   {
     id: 'review',
     label: 'Regime Review',
+    shortDesc: 'Side-by-side Sec 115BAC & 87A calculation',
     icon: Scale,
     title: 'Old vs New tax regime & marginal relief engine',
     description:
@@ -105,6 +111,7 @@ const features = [
   {
     id: 'assistant',
     label: 'Digital CA Assistant',
+    shortDesc: 'Draft-aware tax guidance with PII redaction',
     icon: Bot,
     title: '24/7 AI tax assistant with draft context',
     description:
@@ -139,85 +146,118 @@ export function HomeShowcase() {
           </p>
         </div>
 
-        {/* Selector Tabs */}
-        <div
-          role="tablist"
-          aria-label="TAXVA filing capabilities"
-          className="mt-8 flex flex-wrap gap-2"
-        >
-          {features.map((item) => {
-            const Icon = item.icon;
-            const selected = item.id === activeId;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => setActiveId(item.id)}
-                className={cn(
-                  'inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm',
-                  selected
-                    ? 'border-[#092645] bg-[#092645] text-white shadow-xs'
-                    : 'border-[#E2E8F0] bg-white text-[#475569] hover:border-[#CBD5E1] hover:text-[#092645]',
-                )}
-              >
-                <Icon className={cn('h-4 w-4', selected ? 'text-[#F58220]' : 'text-[#64748B]')} aria-hidden="true" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        {/* Institutional 2-Pane Workbench */}
+        <div className="mt-10 grid overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(9,38,69,0.04),0_12px_32px_-16px_rgba(9,38,69,0.12)] lg:grid-cols-12">
+          {/* Left Rail Selector */}
+          <div
+            role="tablist"
+            aria-label="TAXVA filing capabilities"
+            className="grid grid-cols-1 divide-y divide-[#E2E8F0] border-b border-[#E2E8F0] bg-[#F5F7FA]/70 sm:grid-cols-2 lg:col-span-4 lg:grid-cols-1 lg:border-r lg:border-b-0"
+          >
+            {features.map((item, idx) => {
+              const Icon = item.icon;
+              const selected = item.id === activeId;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setActiveId(item.id)}
+                  className={cn(
+                    'relative flex cursor-pointer items-center gap-3.5 px-4 py-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#092645] sm:px-5',
+                    selected
+                      ? 'bg-white text-[#092645] before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-[#F58220]'
+                      : 'text-[#475569] hover:bg-white/70 hover:text-[#092645]',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'grid size-8 shrink-0 place-items-center rounded-md border text-xs font-bold',
+                      selected
+                        ? 'border-[#092645] bg-[#092645] text-[#F58220]'
+                        : 'border-[#E2E8F0] bg-white text-[#64748B]',
+                    )}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[10px] font-bold text-[#64748B]">0{idx + 1}</span>
+                      <span className="truncate font-heading text-sm font-bold text-[#092645]">
+                        {item.label}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 truncate text-xs text-[#64748B]">{item.shortDesc}</p>
+                  </div>
+                  <ChevronRight
+                    className={cn('h-4 w-4 shrink-0', selected ? 'text-[#F58220]' : 'text-transparent')}
+                    aria-hidden="true"
+                  />
+                </button>
+              );
+            })}
+          </div>
 
-        {/* Active Panel */}
-        <div
-          role="tabpanel"
-          className="mt-6 grid overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-xs lg:grid-cols-12"
-        >
-          <div className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-5">
-            <div>
-              <div className="inline-flex size-10 items-center justify-center rounded-lg bg-[#FFF2E6] text-[#9A4A07]">
-                <ActiveIcon className="h-5 w-5" aria-hidden="true" />
+          {/* Right Specimen Content */}
+          <div role="tabpanel" className="flex flex-col justify-between lg:col-span-8">
+            <div className="p-6 sm:p-8">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#9A4A07]">
+                    <ActiveIcon className="h-3.5 w-3.5 text-[#F58220]" aria-hidden="true" />
+                    <span>{current.label}</span>
+                  </span>
+                  <h3 className="mt-2 font-heading text-xl font-bold text-[#092645] sm:text-2xl">
+                    {current.title}
+                  </h3>
+                  <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-[#475569] sm:text-base">
+                    {current.description}
+                  </p>
+                </div>
               </div>
-              <h3 className="mt-4 font-heading text-xl font-bold text-[#092645] sm:text-2xl">{current.title}</h3>
-              <p className="mt-3 text-sm leading-relaxed text-[#475569] sm:text-base">{current.description}</p>
+
+              {/* Navy Ledger Preview */}
+              <div className="mt-6 overflow-hidden rounded-xl border border-[#153B60] bg-[#092645] bg-grid-navy p-5 text-white sm:p-6">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-3.5">
+                  <div className="flex items-center gap-2 text-xs font-bold tracking-wide sm:text-sm">
+                    <Calculator className="h-4 w-4 text-[#F58220]" aria-hidden="true" />
+                    <span>{current.previewTitle}</span>
+                  </div>
+                  <span className="rounded border border-white/15 bg-[#153B60] px-2.5 py-0.5 text-[11px] font-semibold text-slate-200">
+                    Illustrative UI Preview
+                  </span>
+                </div>
+
+                <dl className="mt-3 divide-y divide-white/10">
+                  {current.rows.map((row) => (
+                    <div
+                      key={row.label}
+                      className="flex flex-col justify-between gap-1 py-3 sm:flex-row sm:items-center"
+                    >
+                      <div>
+                        <dt className="text-xs font-medium text-slate-300">{row.label}</dt>
+                        <dd className="text-[11px] text-slate-400">{row.note}</dd>
+                      </div>
+                      <div className="flex items-center gap-2 font-heading text-sm font-bold text-white tabular-nums sm:text-base">
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-[#F58220]" aria-hidden="true" />
+                        <span>{row.value}</span>
+                      </div>
+                    </div>
+                  ))}
+                </dl>
+              </div>
             </div>
-            <div className="mt-6 border-t border-[#E2E8F0] pt-5">
-              <Link
-                href={current.ctaHref}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#F58220] px-5 py-2.5 text-sm font-bold text-[#092645] transition-colors hover:bg-[#DE7012]"
-              >
+
+            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#E2E8F0] bg-[#F5F7FA] px-6 py-4 sm:px-8">
+              <p className="text-xs leading-relaxed text-[#475569]">
+                Sample values shown for layout clarity. Your figures update live inside your authenticated return draft.
+              </p>
+              <Link href={current.ctaHref} className="btn-primary shrink-0">
                 <span>{current.ctaLabel}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
-          </div>
-
-          <div className="border-t border-[#E2E8F0] bg-[#092645] p-6 text-white sm:p-8 lg:col-span-7 lg:border-t-0 lg:border-l">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-4">
-              <div className="flex items-center gap-2 text-sm font-semibold">
-                <Calculator className="h-4 w-4 text-[#F58220]" aria-hidden="true" />
-                <span>{current.previewTitle}</span>
-              </div>
-              <span className="rounded-md bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/90">
-                Illustrative UI Preview
-              </span>
-            </div>
-
-            <dl className="mt-4 divide-y divide-white/10">
-              {current.rows.map((row) => (
-                <div key={row.label} className="flex flex-col justify-between gap-1 py-3.5 sm:flex-row sm:items-center">
-                  <div>
-                    <dt className="text-xs font-medium text-slate-300">{row.label}</dt>
-                    <dd className="text-[11px] text-slate-400">{row.note}</dd>
-                  </div>
-                  <div className="flex items-center gap-2 font-heading text-sm font-bold text-white tabular-nums sm:text-base">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#F58220]" aria-hidden="true" />
-                    <span>{row.value}</span>
-                  </div>
-                </div>
-              ))}
-            </dl>
           </div>
         </div>
       </div>

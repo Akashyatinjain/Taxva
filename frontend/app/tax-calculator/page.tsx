@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { ArrowRight, Calculator } from 'lucide-react';
 import { PublicFooter } from '@/components/PublicFooter';
 import { PublicHeader } from '@/components/PublicHeader';
-import { Alert, Badge, Button, Card, Input, Select } from '@/components/ui';
+import { PublicPageHero } from '@/components/PublicPageHero';
+import { Alert, Button, Card, Input, Select } from '@/components/ui';
 import { estimatePublicTax, type TaxEstimate } from '@/lib/tax-estimate';
 import { formatINR } from '@/lib/format';
 
@@ -67,20 +68,15 @@ export default function TaxCalculatorPage() {
       <PublicHeader />
 
       <main className="flex-1">
-        <section className="border-b border-[#E2E8F0] bg-[#092645] py-12 text-white sm:py-14">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <Badge variant="orange">Statutory Tax Engine</Badge>
-            <h1 className="hero-title mt-3">
-              Income tax calculator
-            </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
-              Compare the Old and New tax regimes for a resident individual with salary, interest, or ordinary slab-rate income. Leave out capital gains and special surcharge-capped income such as dividends.
-            </p>
-          </div>
-        </section>
+        <PublicPageHero
+          badge="Statutory Tax Engine"
+          title="Income tax calculator"
+          description="Compare the Old and New tax regimes for a resident individual with salary, interest, or ordinary slab-rate income. Leave out capital gains and special surcharge-capped income such as dividends."
+          breadcrumbLabel="Income Tax Calculator"
+        />
 
         <div className="mx-auto grid max-w-7xl items-start gap-6 px-4 py-10 sm:px-6 lg:grid-cols-12 lg:px-8">
-          <Card className="p-6 lg:col-span-6">
+          <Card accent="navy" className="p-6 lg:col-span-6">
             <form onSubmit={calculate} className="space-y-5">
               <div className="border-b border-[#E2E8F0] pb-4">
                 <h2 className="font-heading text-xl font-bold text-[#092645]">Income and deductions</h2>
@@ -155,8 +151,8 @@ export default function TaxCalculatorPage() {
                   </Alert>
 
                   <div className="overflow-x-auto rounded-lg border border-[#E2E8F0]">
-                    <table className="w-full text-sm">
-                      <thead className="border-b border-[#E2E8F0] bg-[#F5F7FA] text-xs font-bold uppercase tracking-wider text-[#475569]">
+                    <table className="table-ledger">
+                      <thead>
                         <tr>
                           <th className="px-4 py-3 text-left" scope="col">Component</th>
                           <th className="px-4 py-3 text-right" scope="col">Old Regime</th>

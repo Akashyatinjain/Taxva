@@ -170,7 +170,7 @@ export default function LoginPage() {
     <div className="flex min-h-screen bg-[#F5F7FA] text-[#092645]">
       <AuthBrandPanel />
 
-      <main className="flex flex-1 flex-col justify-between px-4 py-8 sm:px-8 lg:px-14 xl:px-20">
+      <main className="bg-grid-subtle flex flex-1 flex-col justify-between px-4 py-8 sm:px-8 lg:px-14 xl:px-20">
         <div className="flex items-center justify-between">
           <div className="lg:hidden">
             <Logo size="sm" />
@@ -195,7 +195,7 @@ export default function LoginPage() {
             </p>
           </div>
 
-          <Card className="space-y-5 p-4 sm:p-7">
+          <Card accent="navy" className="space-y-5 p-5 sm:p-7">
             <Suspense fallback={null}>
               <StatusNotice />
             </Suspense>

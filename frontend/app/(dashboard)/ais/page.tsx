@@ -279,7 +279,7 @@ export default function AISUploadPage() {
           </div>
         </Card>
 
-        <div className="flex flex-col justify-between rounded-xl bg-[#092645] p-6 text-white xl:col-span-5">
+        <div className="flex flex-col justify-between rounded-xl border border-[#153B60] bg-[#092645] bg-grid-navy p-6 text-white xl:col-span-5">
           <div>
             <span className="grid size-10 place-items-center rounded-lg bg-[#F58220] text-[#092645]">
               <ShieldCheck className="h-5 w-5" aria-hidden="true" />
@@ -309,7 +309,7 @@ export default function AISUploadPage() {
       {/* Category Totals & Discrepancy Alerts */}
       {recon && records.length > 0 && (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
+          <div className="grid divide-y divide-[#E2E8F0] overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(9,38,69,0.04)] sm:grid-cols-2 sm:divide-x xl:grid-cols-5 xl:divide-y-0">
             {[
               { label: 'AIS Salary', value: recon.totals.salary },
               { label: 'Interest Income', value: recon.totals.interest },
@@ -317,12 +317,12 @@ export default function AISUploadPage() {
               { label: 'Securities / CG Value', value: recon.totals.capital_gains },
               { label: 'Reported TDS / TCS', value: recon.totals.tds_tcs },
             ].map((stat) => (
-              <Card key={stat.label} className="p-4">
-                <span className="block text-xs font-semibold text-[#64748B]">{stat.label}</span>
-                <span className="mt-1 block font-heading text-lg font-extrabold text-[#092645] tabular-nums">
+              <div key={stat.label} className="p-4">
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B]">{stat.label}</span>
+                <span className="mt-1.5 block font-heading text-lg font-extrabold text-[#092645] tabular-nums">
                   {formatINR(stat.value)}
                 </span>
-              </Card>
+              </div>
             ))}
           </div>
 
@@ -385,8 +385,8 @@ export default function AISUploadPage() {
             </div>
 
             <div className="overflow-x-auto rounded-lg border border-[#E2E8F0]">
-              <table className="w-full text-sm">
-                <thead className="border-b border-[#E2E8F0] bg-[#F5F7FA] text-xs font-bold uppercase tracking-wider text-[#475569]">
+              <table className="table-ledger">
+                <thead>
                   <tr>
                     <th className="px-3 py-3 text-left">
                       <input

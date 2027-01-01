@@ -147,7 +147,7 @@ export default function RefundPage() {
       {statusMsg && <Alert variant="info">{statusMsg}</Alert>}
       {error && <Alert variant="error">{error}</Alert>}
 
-      <Card className="space-y-6 p-6 sm:p-8">
+      <Card accent="navy" className="space-y-6 p-6 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8F0] pb-5">
           <div className="flex items-start gap-4">
             <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#FFF2E6] text-[#9A4A07]">
@@ -264,8 +264,8 @@ export default function RefundPage() {
         <Card className="p-5 sm:p-6">
           <h2 className="mb-3 font-heading text-base font-bold text-[#092645]">Status History</h2>
           <div className="overflow-x-auto rounded-lg border border-[#E2E8F0]">
-            <table className="w-full text-sm">
-              <thead className="border-b border-[#E2E8F0] bg-[#F5F7FA] text-xs font-bold uppercase text-[#475569]">
+            <table className="table-ledger">
+              <thead>
                 <tr>
                   <th className="whitespace-nowrap px-4 py-2.5 text-left">Checked At</th>
                   <th className="whitespace-nowrap px-4 py-2.5 text-left">Status</th>

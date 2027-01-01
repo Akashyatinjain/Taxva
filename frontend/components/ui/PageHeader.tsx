@@ -17,7 +17,7 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, subtitle, breadcrumbs, actions, className }: PageHeaderProps) {
   return (
-    <div className={cn('space-y-2', className)}>
+    <div className={cn('space-y-2 border-b border-[#E2E8F0] pb-5', className)}>
       {breadcrumbs && breadcrumbs.length > 0 && (
         <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-[#64748B]">
           {breadcrumbs.map((crumb, idx) => (
@@ -34,12 +34,12 @@ export function PageHeader({ title, subtitle, breadcrumbs, actions, className }:
           ))}
         </nav>
       )}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div className="min-w-0">
           <h1 className="page-title">{title}</h1>
-          {subtitle && <p className="page-subtitle">{subtitle}</p>}
+          {subtitle && <p className="page-subtitle max-w-3xl">{subtitle}</p>}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2.5 shrink-0 sm:gap-3">{actions}</div>}
+        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2.5 sm:gap-3">{actions}</div>}
       </div>
     </div>
   );

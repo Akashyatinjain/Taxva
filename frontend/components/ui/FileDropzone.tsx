@@ -118,13 +118,15 @@ export function FileDropzone({
           handleSelect(e.dataTransfer.files);
         }}
         className={cn(
-          'rounded-xl border-2 border-dashed p-6 text-center transition-colors sm:p-8',
-          dragging ? 'border-[#F58220] bg-[#FFF2E6]/60' : 'border-[#CBD5E1] bg-[#F5F7FA]/70',
+          'group rounded-xl border-2 border-dashed p-6 text-center transition-all sm:p-8',
+          dragging
+            ? 'border-[#F58220] bg-[#FFF2E6]/75'
+            : 'border-[#CBD5E1] bg-[#F5F7FA]/60 hover:border-[#092645]/40 hover:bg-[#F5F7FA]',
           disabled && 'pointer-events-none opacity-60',
         )}
       >
-        <div className="mx-auto mb-3 grid size-12 place-items-center rounded-xl border border-[#E2E8F0] bg-white text-[#092645]">
-          <UploadCloud className="h-6 w-6 text-[#153B60]" aria-hidden="true" />
+        <div className="mx-auto mb-3 grid size-11 place-items-center rounded-lg border border-[#E2E8F0] bg-white text-[#092645] shadow-2xs transition-colors group-hover:border-[#092645]/30">
+          <UploadCloud className="h-5 w-5 text-[#153B60]" aria-hidden="true" />
         </div>
         <p className="font-heading text-base font-bold text-[#092645]">
           Drag and drop your {multiple ? 'Form 16 PDFs' : 'document'} here

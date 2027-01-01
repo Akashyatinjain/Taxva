@@ -27,8 +27,8 @@ function DataTable({ columns, label, children }: { columns: string[]; label: str
       tabIndex={0}
       className="overflow-x-auto rounded-lg border border-[#E2E8F0] focus-visible:outline-2 focus-visible:outline-[#092645]"
     >
-      <table className="w-full text-left text-sm [&_td]:px-4 [&_td]:py-3 [&_th]:px-4 [&_th]:py-3">
-        <thead className="border-b border-[#E2E8F0] bg-[#F5F7FA] text-xs font-bold uppercase tracking-wider text-[#475569]">
+      <table className="table-ledger text-left [&_td]:px-4 [&_td]:py-3 [&_th]:px-4 [&_th]:py-3">
+        <thead>
           <tr>
             {columns.map((column) => (
               <th

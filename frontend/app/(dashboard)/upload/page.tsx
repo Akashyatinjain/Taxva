@@ -383,7 +383,7 @@ export default function UploadPage() {
 
         {/* Government Prefill & Document Tips */}
         <div className="flex flex-col gap-5 xl:col-span-5">
-          <div className="flex flex-1 flex-col justify-between rounded-xl bg-[#092645] p-6 text-white">
+          <div className="flex flex-1 flex-col justify-between rounded-xl border border-[#153B60] bg-[#092645] bg-grid-navy p-6 text-white">
             <div>
               <span className="grid size-10 place-items-center rounded-lg bg-[#F58220] text-[#092645]">
                 <ShieldCheck className="h-5 w-5" aria-hidden="true" />
@@ -425,8 +425,8 @@ export default function UploadPage() {
             <Badge variant="navy">{docs.length} file(s)</Badge>
           </div>
           <div className="overflow-x-auto rounded-lg border border-[#E2E8F0]">
-            <table className="w-full text-sm">
-              <thead className="border-b border-[#E2E8F0] bg-[#F5F7FA] text-xs font-bold uppercase tracking-wider text-[#475569]">
+            <table className="table-ledger">
+              <thead>
                 <tr>
                   <th className="px-4 py-3 text-left">File</th>
                   <th className="px-4 py-3 text-left">Type / AY</th>

@@ -22,18 +22,21 @@ export function Accordion({
   const [openId, setOpenId] = useState<string | null>(defaultOpenId ?? null);
 
   return (
-    <div className={cn('divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0] bg-white', className)}>
+    <div className={cn('divide-y divide-[#E2E8F0] overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(9,38,69,0.04)]', className)}>
       {items.map((item) => {
         const isOpen = openId === item.id;
         return (
-          <div key={item.id}>
+          <div key={item.id} className={cn('transition-colors', isOpen && 'border-l-2 border-l-[#F58220]')}>
             <button
               type="button"
               aria-expanded={isOpen}
               aria-controls={`accordion-panel-${item.id}`}
               id={`accordion-trigger-${item.id}`}
               onClick={() => setOpenId(isOpen ? null : item.id)}
-              className="flex min-h-[54px] w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-[#F5F7FA] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#092645] sm:px-6"
+              className={cn(
+                'flex min-h-[56px] w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#092645] sm:px-6',
+                isOpen ? 'bg-[#F5F7FA]/75' : 'hover:bg-[#F5F7FA]/60',
+              )}
             >
               <span className="font-heading text-sm font-bold text-[#092645] sm:text-base">{item.title}</span>
               <ChevronDown

@@ -392,7 +392,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {navGroups.map((group) => (
           <div key={group.label}>
             {(!collapsed || isMobile) && (
-              <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+              <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.09em] text-[#64748B]">
                 {group.label}
               </p>
             )}
@@ -411,16 +411,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                         'relative flex min-h-[42px] items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors',
                         collapsed && !isMobile && 'justify-center px-2',
                         isActive
-                          ? 'bg-[#FFF2E6] font-semibold text-[#092645] ring-1 ring-[#F58220]/35'
+                          ? 'bg-[#FFF2E6]/75 font-semibold text-[#092645] ring-1 ring-[#F58220]/30 before:absolute before:inset-y-2 before:left-0 before:w-[3px] before:rounded-r before:bg-[#F58220]'
                           : 'font-medium text-[#475569] hover:bg-[#F5F7FA] hover:text-[#092645]',
                       )}
                     >
-                      {isActive && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute top-2 bottom-2 left-0 w-1 rounded-r bg-[#F58220]"
-                        />
-                      )}
                       <Icon
                         className={cn('h-4 w-4 shrink-0', isActive ? 'text-[#9A4A07]' : 'text-[#64748B]')}
                         aria-hidden="true"
@@ -550,7 +544,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {/* Top Workspace Header */}
         <header
           ref={headerMenusRef}
-          className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white px-3 sm:gap-3 sm:px-6 lg:px-8"
+          className="sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white/95 px-3 backdrop-blur-xs sm:gap-3 sm:px-6 lg:px-8"
         >
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <button

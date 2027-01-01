@@ -3,7 +3,8 @@
 import React, { useState } from 'react';
 import { PublicFooter } from '@/components/PublicFooter';
 import { PublicHeader } from '@/components/PublicHeader';
-import { Alert, Badge, Button, Card, FormField, Input } from '@/components/ui';
+import { PublicPageHero } from '@/components/PublicPageHero';
+import { Alert, Button, Card, FormField, Input } from '@/components/ui';
 import { formatINR } from '@/lib/format';
 
 export default function HRACalculator() {
@@ -37,20 +38,16 @@ export default function HRACalculator() {
       <PublicHeader />
 
       <main className="flex-1">
-        <section className="border-b border-[#E2E8F0] bg-[#092645] py-12 text-white sm:py-14">
-          <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-            <Badge variant="orange">Section 10(13A) · Old Regime</Badge>
-            <h1 className="mt-3 font-heading text-3xl font-extrabold tracking-tight sm:text-4xl">
-              HRA Exemption Calculator
-            </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
-              Calculate your tax-exempt House Rent Allowance based on basic salary, actual HRA received, monthly rent paid, and city classification.
-            </p>
-          </div>
-        </section>
+        <PublicPageHero
+          badge="Section 10(13A) · Old Regime"
+          title="HRA Exemption Calculator"
+          description="Calculate your tax-exempt House Rent Allowance based on basic salary, actual HRA received, monthly rent paid, and city classification."
+          breadcrumbLabel="HRA Calculator"
+          maxWidthClass="max-w-5xl"
+        />
 
         <div className="mx-auto grid max-w-5xl items-start gap-6 px-4 py-10 sm:px-6 md:grid-cols-2 lg:px-8">
-          <Card className="space-y-5 p-6">
+          <Card accent="navy" className="space-y-5 p-6">
             <FormField label="Basic Salary (Monthly ₹)" htmlFor="hra-basic">
               <Input
                 id="hra-basic"
@@ -118,7 +115,7 @@ export default function HRACalculator() {
             </Alert>
           </Card>
 
-          <div className="rounded-xl bg-[#092645] p-6 text-white shadow-sm sm:p-7">
+          <div className="overflow-hidden rounded-xl border border-[#153B60] bg-[#092645] bg-grid-navy p-6 text-white shadow-sm sm:p-7">
             <h2 className="font-heading text-lg font-bold text-[#FFA654]">Annual HRA Breakdown</h2>
             <p className="mt-1 text-xs text-slate-300">Exemption equals the lowest of the three Section 10(13A) limits.</p>
 
@@ -139,7 +136,6 @@ export default function HRACalculator() {
           </div>
         </div>
       </main>
-
       <PublicFooter />
     </div>
   );

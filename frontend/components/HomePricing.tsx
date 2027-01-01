@@ -87,61 +87,78 @@ export function HomePricing() {
             className="inline-flex min-h-[38px] items-center gap-1.5 self-start text-sm font-semibold text-[#092645] underline-offset-4 hover:underline md:self-auto"
           >
             <span>Use interactive plan finder</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            <ArrowRight className="h-4 w-4 text-[#F58220]" aria-hidden="true" />
           </Link>
         </div>
 
-        <div className="mt-10 grid gap-6 lg:grid-cols-3">
+        <div className="mt-10 grid items-stretch gap-6 lg:grid-cols-3">
           {tiers.map((tier) => (
             <article
               key={tier.name}
               className={
                 tier.highlighted
-                  ? 'flex flex-col rounded-xl border-2 border-[#092645] bg-white p-6 shadow-md sm:p-7'
-                  : 'flex flex-col rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-2xs sm:p-7'
+                  ? 'flex flex-col overflow-hidden rounded-xl border border-[#092645] bg-white shadow-[0_8px_28px_-12px_rgba(9,38,69,0.22)]'
+                  : 'flex flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(9,38,69,0.04)]'
               }
             >
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="font-heading text-xl font-bold text-[#092645]">{tier.name}</h3>
-                <span className={tier.highlighted ? 'badge badge-orange' : 'badge badge-navy'}>
-                  {tier.badge}
-                </span>
-              </div>
-
-              <div className="mt-5 border-b border-[#E2E8F0] pb-5">
-                <p className="font-heading text-3xl font-extrabold tracking-tight text-[#092645] tabular-nums">
+              {/* Header Crown */}
+              <div
+                className={
+                  tier.highlighted
+                    ? 'border-b border-[#153B60] bg-[#092645] px-6 py-5 text-white'
+                    : 'border-b border-[#E2E8F0] bg-[#F5F7FA] px-6 py-5'
+                }
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className={`font-heading text-lg font-bold ${tier.highlighted ? 'text-white' : 'text-[#092645]'}`}>
+                    {tier.name}
+                  </h3>
+                  <span className={tier.highlighted ? 'badge badge-orange' : 'badge badge-navy'}>
+                    {tier.badge}
+                  </span>
+                </div>
+                <p
+                  className={`mt-4 font-heading text-3xl font-extrabold tracking-tight tabular-nums ${
+                    tier.highlighted ? 'text-white' : 'text-[#092645]'
+                  }`}
+                >
                   {tier.price}
                 </p>
-                <p className="mt-1 text-xs font-medium text-[#64748B]">{tier.subtext}</p>
-                <p className="mt-3 text-sm leading-relaxed text-[#475569]">{tier.description}</p>
+                <p className={`mt-1 text-xs font-medium ${tier.highlighted ? 'text-slate-300' : 'text-[#64748B]'}`}>
+                  {tier.subtext}
+                </p>
               </div>
 
-              <ul className="my-6 flex-1 space-y-3 text-sm text-[#092645]">
-                {tier.features.map((feat) => (
-                  <li key={feat} className="flex items-start gap-2.5">
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#F58220]" aria-hidden="true" />
-                    <span className="text-[#475569]">{feat}</span>
-                  </li>
-                ))}
-              </ul>
+              <div className="flex flex-1 flex-col justify-between p-6">
+                <div>
+                  <p className="text-sm leading-relaxed text-[#475569]">{tier.description}</p>
+                  <ul className="mt-5 space-y-3 border-t border-[#E2E8F0] pt-5 text-sm">
+                    {tier.features.map((feat) => (
+                      <li key={feat} className="flex items-start gap-2.5">
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#F58220]" aria-hidden="true" />
+                        <span className="text-[#475569]">{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
 
-              {tier.external ? (
-                <a
-                  href={tier.ctaHref}
-                  className="btn-secondary w-full"
-                >
-                  <span>{tier.ctaLabel}</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </a>
-              ) : (
-                <Link
-                  href={tier.ctaHref}
-                  className={tier.highlighted ? 'btn-primary w-full' : 'btn-navy w-full'}
-                >
-                  <span>{tier.ctaLabel}</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-              )}
+                <div className="mt-7 pt-2">
+                  {tier.external ? (
+                    <a href={tier.ctaHref} className="btn-secondary w-full">
+                      <span>{tier.ctaLabel}</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <Link
+                      href={tier.ctaHref}
+                      className={tier.highlighted ? 'btn-primary w-full' : 'btn-navy w-full'}
+                    >
+                      <span>{tier.ctaLabel}</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  )}
+                </div>
+              </div>
             </article>
           ))}
         </div>

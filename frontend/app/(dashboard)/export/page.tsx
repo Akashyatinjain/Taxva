@@ -411,7 +411,7 @@ export default function ExportPage() {
 
       {/* Pre-Filing Validation Checklist */}
       {preflight && (
-        <Card className="p-5">
+        <Card accent="navy" className="p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
             <div>
               <h2 className="font-heading text-base font-bold text-[#092645]">Pre-Filing Validation Checklist</h2>
@@ -421,10 +421,10 @@ export default function ExportPage() {
               </p>
             </div>
             <Badge variant={preflight.ready ? 'success' : 'warning'}>
-              {preflight.ready ? 'Ready for Filing & Export' : `${preflight.blockers.length} Blocker(s)`}
+              {preflight.ready ? 'Ready for Filing & Export' : `${(preflight.blockers ?? []).length} Blocker(s)`}
             </Badge>
           </div>
-          {preflight.checks?.length > 0 && (
+          {(preflight.checks ?? []).length > 0 && (
             <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
               {preflight.checks.map((chk) => (
                 <div
@@ -619,7 +619,7 @@ export default function ExportPage() {
 
       {/* Verified Success Receipt */}
       {efileStatus === 'verified' && ackDetails && (
-        <Card className="border-2 border-[#15803D] p-6 sm:p-8">
+        <Card accent="success" className="border-[#15803D] p-6 sm:p-8">
           <div className="flex flex-col justify-between gap-4 border-b border-[#E2E8F0] pb-6 sm:flex-row sm:items-center">
             <div className="flex items-start gap-4">
               <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#ECFDF5] text-[#15803D]">
@@ -739,7 +739,7 @@ export default function ExportPage() {
       {/* Two Filing Options when Paid */}
       {efileStatus === 'idle' && paymentSuccessTxnid && (
         <div className="grid gap-6 md:grid-cols-2">
-          <Card className="flex flex-col justify-between border-2 border-[#092645] p-6">
+          <Card accent="orange" className="flex flex-col justify-between border-[#092645] p-6">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="grid size-11 place-items-center rounded-lg bg-[#092645] text-[#F58220]">

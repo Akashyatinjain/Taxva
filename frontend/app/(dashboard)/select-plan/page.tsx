@@ -237,7 +237,7 @@ export default function PayAndContinueFilingPage() {
       )}
 
       <div className="grid items-start gap-6 xl:grid-cols-12">
-        <Card className="space-y-5 p-5 sm:p-6 xl:col-span-7">
+        <Card accent="navy" className="space-y-5 p-5 sm:p-6 xl:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-4">
             <div>
               <h2 className="font-heading text-lg font-bold text-[#092645]">Select Service Tier</h2>
@@ -306,7 +306,7 @@ export default function PayAndContinueFilingPage() {
           </div>
         </Card>
 
-        <Card className="space-y-5 p-5 sm:p-6 xl:col-span-5">
+        <Card accent="orange" className="space-y-5 p-5 sm:p-6 xl:col-span-5">
           <h2 className="font-heading text-lg font-bold text-[#092645]">Order Summary</h2>
 
           {selectedPlanDetails && plans ? (
@@ -388,8 +388,8 @@ export default function PayAndContinueFilingPage() {
             <Badge variant="navy">{history.length} transaction(s)</Badge>
           </div>
           <div className="overflow-x-auto rounded-lg border border-[#E2E8F0]">
-            <table className="w-full text-sm">
-              <thead className="border-b border-[#E2E8F0] bg-[#F5F7FA] text-xs font-bold uppercase tracking-wider text-[#475569]">
+            <table className="table-ledger">
+              <thead>
                 <tr>
                   <th className="whitespace-nowrap px-4 py-3 text-left">Transaction ID</th>
                   <th className="whitespace-nowrap px-4 py-3 text-left">Plan / AY</th>

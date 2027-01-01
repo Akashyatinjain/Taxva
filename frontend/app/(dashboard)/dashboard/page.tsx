@@ -306,7 +306,7 @@ export default function DashboardPage() {
       {/* Main Split Workspace: Filing Progress + Action Cards */}
       <div className="grid gap-6 xl:grid-cols-12">
         {/* Left 8 Cols: Active Return Progress Card */}
-        <Card className="flex flex-col justify-between p-5 sm:p-6 xl:col-span-8">
+        <Card accent="navy" className="flex flex-col justify-between p-5 sm:p-6 xl:col-span-8">
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <Badge variant={isFiled ? 'success' : 'orange'} dot>
@@ -368,7 +368,7 @@ export default function DashboardPage() {
                 </div>
 
                 {/* Progress Milestones (6-Step Connected Workflow) */}
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                <div className="grid gap-px overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#E2E8F0] sm:grid-cols-2 xl:grid-cols-3">
                   {(wfSteps.length > 0
                     ? wfSteps.map((s, idx) => ({
                         step: idx + 1,
@@ -408,13 +408,13 @@ export default function DashboardPage() {
                     <Link
                       key={item.step}
                       href={item.href}
-                      className="group flex items-start gap-3 rounded-xl border border-[#E2E8F0] bg-[#F5F7FA] p-4 transition-colors hover:border-[#092645] hover:bg-white"
+                      className="group flex items-start gap-3 bg-white p-4 transition-colors hover:bg-[#F5F7FA]"
                     >
                       <span
-                        className={`mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg text-xs font-bold ${
+                        className={`mt-0.5 grid size-7 shrink-0 place-items-center rounded-md text-xs font-bold ${
                           item.done
                             ? 'bg-[#092645] text-white'
-                            : 'border border-[#E2E8F0] bg-white text-[#092645]'
+                            : 'border border-[#E2E8F0] bg-[#F5F7FA] text-[#092645]'
                         }`}
                       >
                         {item.done ? <Check className="h-4 w-4 text-[#F58220]" aria-hidden="true" /> : item.step}
@@ -473,7 +473,7 @@ export default function DashboardPage() {
 
         {/* Right 4 Cols: Expert Assist & Guide */}
         <div className="flex flex-col gap-5 xl:col-span-4">
-          <div className="rounded-xl bg-[#092645] p-6 text-white">
+          <div className="rounded-xl border border-[#153B60] bg-[#092645] bg-grid-navy p-6 text-white">
             <div className="flex items-center gap-3">
               <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#F58220] text-[#092645]">
                 <User className="h-5 w-5" aria-hidden="true" />
@@ -526,12 +526,12 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Quick Access Cards */}
-      <div className="grid gap-5 md:grid-cols-2">
-        <Link href="/export" className="card-interactive group flex items-start justify-between gap-4 p-5">
-          <div className="flex items-start gap-4">
-            <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-[#F5F7FA] text-[#092645] group-hover:bg-[#FFF2E6]">
-              <FileText className="h-5 w-5" aria-hidden="true" />
+      {/* Quick Access Strip */}
+      <div className="grid divide-y divide-[#E2E8F0] overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(9,38,69,0.04)] md:grid-cols-2 md:divide-x md:divide-y-0">
+        <Link href="/export" className="group flex items-start justify-between gap-4 p-5 transition-colors hover:bg-[#F5F7FA]">
+          <div className="flex items-start gap-3.5">
+            <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg border border-[#E2E8F0] bg-[#F5F7FA] text-[#092645] group-hover:bg-[#FFF2E6]">
+              <FileText className="h-4 w-4" aria-hidden="true" />
             </span>
             <div>
               <h3 className="font-heading text-base font-bold text-[#092645]">My Tax Returns &amp; Exports</h3>
@@ -540,13 +540,13 @@ export default function DashboardPage() {
               </p>
             </div>
           </div>
-          <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-[#64748B] group-hover:text-[#092645]" aria-hidden="true" />
+          <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-[#64748B] group-hover:text-[#092645]" aria-hidden="true" />
         </Link>
 
-        <Link href="/verify-pan" className="card-interactive group flex items-start justify-between gap-4 p-5">
-          <div className="flex items-start gap-4">
-            <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-[#F5F7FA] text-[#092645] group-hover:bg-[#FFF2E6]">
-              <User className="h-5 w-5" aria-hidden="true" />
+        <Link href="/verify-pan" className="group flex items-start justify-between gap-4 p-5 transition-colors hover:bg-[#F5F7FA]">
+          <div className="flex items-start gap-3.5">
+            <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg border border-[#E2E8F0] bg-[#F5F7FA] text-[#092645] group-hover:bg-[#FFF2E6]">
+              <User className="h-4 w-4" aria-hidden="true" />
             </span>
             <div>
               <h3 className="font-heading text-base font-bold text-[#092645]">PAN &amp; Taxpayer Profile</h3>
@@ -555,7 +555,7 @@ export default function DashboardPage() {
               </p>
             </div>
           </div>
-          <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-[#64748B] group-hover:text-[#092645]" aria-hidden="true" />
+          <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-[#64748B] group-hover:text-[#092645]" aria-hidden="true" />
         </Link>
       </div>
 

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowRight, BriefcaseBusiness, Check, FileText, TrendingUp } from 'lucide-react';
 import { PublicFooter } from '@/components/PublicFooter';
 import { PublicHeader } from '@/components/PublicHeader';
+import { PublicPageHero } from '@/components/PublicPageHero';
 import { Badge, Card } from '@/components/ui';
 import { serviceInquiryHref } from '@/lib/marketing';
 import { formatPrice, usePaymentPlans } from '@/lib/payu';
@@ -93,23 +94,20 @@ export default function PricingPage() {
       <PublicHeader />
 
       <main className="flex-1">
-        <section className="border-b border-[#E2E8F0] bg-[#F5F7FA] py-12 sm:py-16">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <Badge variant="orange">Filing Plans &amp; Pricing</Badge>
-            <h1 className="hero-title mt-3 text-[#092645]">
-              Clear pricing aligned with your income sources
-            </h1>
-            <p className="mt-4 max-w-2xl text-base leading-relaxed text-[#475569] sm:text-lg">
-              Begin Form 16 preparation free. Salaried ITR-1 checkout is priced transparently with GST, while investment and specialist filings are scoped upfront.
-            </p>
-          </div>
-        </section>
+        <PublicPageHero
+          badge="Filing Plans & Pricing"
+          title="Clear pricing aligned with your income sources"
+          description="Begin Form 16 preparation free. Salaried ITR-1 checkout is priced transparently with GST, while investment and specialist filings are scoped upfront."
+          breadcrumbLabel="Pricing"
+          tone="light"
+          maxWidthClass="max-w-6xl"
+        />
 
         <div className="mx-auto max-w-6xl space-y-10 px-4 py-12 sm:px-6 lg:px-8">
           {/* Interactive Plan Finder */}
           <section
             aria-labelledby="plan-finder"
-            className="grid gap-6 rounded-xl bg-[#092645] p-6 text-white sm:p-8 lg:grid-cols-12"
+            className="grid gap-6 rounded-xl border border-[#153B60] bg-[#092645] bg-grid-navy p-6 text-white sm:p-8 lg:grid-cols-12"
           >
             <fieldset className="lg:col-span-7">
               <legend id="plan-finder" className="font-heading text-xl font-bold">
@@ -146,7 +144,7 @@ export default function PricingPage() {
               </div>
             </fieldset>
 
-            <div className="flex min-h-32 flex-col justify-center rounded-xl border border-white/15 bg-[#153B60]/70 p-5 lg:col-span-5">
+            <div className="flex min-h-32 flex-col justify-center rounded-xl border border-white/15 bg-[#153B60]/80 p-5 lg:col-span-5">
               <div aria-live="polite" aria-atomic="true">
                 {recommended ? (
                   <>
@@ -172,52 +170,71 @@ export default function PricingPage() {
             </div>
           </section>
 
-          {/* Plan Cards */}
+          {/* Plan Cards with Header Crowns */}
           <section className="grid gap-6 md:grid-cols-2 lg:grid-cols-3" aria-label="Compare filing plans">
             {plans.map(({ name, icon: Icon, coverage, description, price, pricingNote, features, href, action, external, highlighted }, index) => (
               <article
                 key={name}
                 id={`plan-${index}`}
-                className={`flex scroll-mt-24 flex-col rounded-xl bg-white p-6 transition-all target:ring-2 target:ring-[#F58220] ${
-                  highlighted ? 'border-2 border-[#092645] shadow-md' : 'border border-[#E2E8F0] shadow-xs'
+                className={`flex scroll-mt-24 flex-col overflow-hidden rounded-xl bg-white transition-all target:ring-2 target:ring-[#F58220] ${
+                  highlighted
+                    ? 'border border-[#092645] shadow-[0_8px_28px_-12px_rgba(9,38,69,0.22)]'
+                    : 'border border-[#E2E8F0] shadow-[0_1px_2px_rgba(9,38,69,0.04)]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="grid size-10 place-items-center rounded-lg bg-[#FFF2E6] text-[#9A4A07]">
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  {highlighted && <Badge variant="orange">Standard ITR-1</Badge>}
-                </div>
-
-                <h2 className="mt-4 font-heading text-xl font-bold text-[#092645]">{name}</h2>
-                <p className="mt-1 text-xs font-semibold text-[#153B60]">{coverage}</p>
-                <p className="mt-3 text-sm leading-relaxed text-[#475569]">{description}</p>
-
-                <ul className="mt-5 space-y-2 border-t border-[#E2E8F0] pt-5 text-xs text-[#475569] sm:text-sm">
-                  {features.map((feat) => (
-                    <li key={feat} className="flex items-start gap-2">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#F58220]" aria-hidden="true" />
-                      <span>{feat}</span>
-                    </li>
-                  ))}
-                </ul>
-
-                <div className="mt-auto pt-6">
-                  <p className="font-heading text-2xl font-extrabold tracking-tight text-[#092645] tabular-nums">
+                <div
+                  className={
+                    highlighted
+                      ? 'border-b border-[#153B60] bg-[#092645] p-6 text-white'
+                      : 'border-b border-[#E2E8F0] bg-[#F5F7FA] p-6'
+                  }
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-2">
+                      <Icon className={`h-4 w-4 ${highlighted ? 'text-[#F58220]' : 'text-[#153B60]'}`} aria-hidden="true" />
+                      <h2 className={`font-heading text-lg font-bold ${highlighted ? 'text-white' : 'text-[#092645]'}`}>
+                        {name}
+                      </h2>
+                    </span>
+                    {highlighted && <Badge variant="orange">Standard ITR-1</Badge>}
+                  </div>
+                  <p
+                    className={`mt-4 font-heading text-2xl font-extrabold tracking-tight tabular-nums ${
+                      highlighted ? 'text-white' : 'text-[#092645]'
+                    }`}
+                  >
                     {price}
                   </p>
-                  <p className="mt-1 mb-5 text-xs leading-relaxed text-[#64748B]">{pricingNote}</p>
-                  {external ? (
-                    <a href={href} className="btn-secondary w-full">
-                      <span>{action}</span>
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </a>
-                  ) : (
-                    <Link href={href} className={highlighted ? 'btn-primary w-full' : 'btn-navy w-full'}>
-                      <span>{action}</span>
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </Link>
-                  )}
+                  <p className={`mt-1 text-xs font-medium ${highlighted ? 'text-slate-300' : 'text-[#153B60]'}`}>
+                    {coverage}
+                  </p>
+                </div>
+
+                <div className="flex flex-1 flex-col p-6">
+                  <p className="text-sm leading-relaxed text-[#475569]">{description}</p>
+                  <ul className="mt-5 space-y-2.5 border-t border-[#E2E8F0] pt-5 text-xs text-[#475569] sm:text-sm">
+                    {features.map((feat) => (
+                      <li key={feat} className="flex items-start gap-2">
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#F58220]" aria-hidden="true" />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="mt-auto pt-6">
+                    <p className="mb-4 text-xs leading-relaxed text-[#64748B]">{pricingNote}</p>
+                    {external ? (
+                      <a href={href} className="btn-secondary w-full">
+                        <span>{action}</span>
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </a>
+                    ) : (
+                      <Link href={href} className={highlighted ? 'btn-primary w-full' : 'btn-navy w-full'}>
+                        <span>{action}</span>
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                      </Link>
+                    )}
+                  </div>
                 </div>
               </article>
             ))}

@@ -1,23 +1,35 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 
+const accentTopStyles = {
+  none: '',
+  navy: 'border-t-2 border-t-[#092645]',
+  orange: 'border-t-2 border-t-[#F58220]',
+  success: 'border-t-2 border-t-[#15803D]',
+};
+
 export function Card({
   children,
   className,
   interactive = false,
   subtle = false,
+  accent = 'none',
 }: {
   children: React.ReactNode;
   className?: string;
   interactive?: boolean;
   subtle?: boolean;
+  accent?: 'none' | 'navy' | 'orange' | 'success';
 }) {
   return (
     <div
       className={cn(
         'rounded-xl border border-[#E2E8F0]',
-        subtle ? 'bg-[#F5F7FA]' : 'bg-white shadow-[0_1px_2px_rgba(9,38,69,0.04)]',
-        interactive && 'transition-colors duration-200 hover:border-[#153B60]/40 hover:shadow-[0_4px_12px_rgba(9,38,69,0.06)]',
+        subtle
+          ? 'bg-[#F5F7FA]'
+          : 'bg-white shadow-[0_1px_2px_rgba(9,38,69,0.04),0_6px_18px_-12px_rgba(9,38,69,0.07)]',
+        accentTopStyles[accent],
+        interactive && 'transition-all duration-200 hover:border-[#092645]/35 hover:shadow-[0_4px_14px_-4px_rgba(9,38,69,0.09)]',
         className,
       )}
     >

@@ -5,16 +5,19 @@ import { BRAND_NAME, BRAND_TAGLINE_HI } from '@/lib/brand';
 
 const steps = [
   {
+    num: '01',
     icon: FileText,
     title: 'Import Form 16 PDFs',
     detail: 'Extract salary and TDS from up to five employers automatically.',
   },
   {
+    num: '02',
     icon: ClipboardCheck,
     title: 'Verify Every Figure',
     detail: 'Review and edit deductions, interest income, and tax credits.',
   },
   {
+    num: '03',
     icon: Scale,
     title: 'Compare Tax Regimes',
     detail: 'Evaluate Old vs New (Sec 115BAC) estimates side by side.',
@@ -23,8 +26,8 @@ const steps = [
 
 export function AuthBrandPanel() {
   return (
-    <aside className="hidden w-[44%] shrink-0 flex-col justify-between bg-[#092645] p-10 text-white lg:flex xl:p-14">
-      <div className="space-y-8">
+    <aside className="hidden w-[44%] shrink-0 flex-col justify-between border-r border-[#153B60] bg-[#092645] bg-grid-navy p-10 text-white lg:flex xl:p-14">
+      <div className="space-y-9">
         <Logo size="md" surface="dark" />
 
         <div className="space-y-3">
@@ -39,22 +42,26 @@ export function AuthBrandPanel() {
           <p className="font-hindi text-sm font-medium text-slate-300">{BRAND_TAGLINE_HI}</p>
         </div>
 
-        <ul className="space-y-4">
-          {steps.map(({ icon: Icon, title, detail }) => (
-            <li
-              key={title}
-              className="flex items-start gap-3.5 rounded-xl border border-white/10 bg-[#153B60]/50 p-4"
-            >
-              <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg bg-[#F58220] text-[#092645]">
-                <Icon className="h-4 w-4" aria-hidden="true" />
+        {/* Connected Vertical Step Rail */}
+        <ol className="relative space-y-6 border-l border-white/15 pl-6">
+          {steps.map(({ num, icon: Icon, title, detail }) => (
+            <li key={title} className="relative">
+              <span
+                className="absolute -left-[37px] grid size-6 place-items-center rounded-md border border-[#F58220] bg-[#092645] font-mono text-[10px] font-bold text-[#FFA654]"
+                aria-hidden="true"
+              >
+                {num}
               </span>
-              <div>
-                <p className="font-heading text-sm font-bold text-white">{title}</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-slate-300">{detail}</p>
+              <div className="flex items-start gap-3">
+                <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#F58220]" aria-hidden="true" />
+                <div>
+                  <p className="font-heading text-sm font-bold text-white">{title}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-300">{detail}</p>
+                </div>
               </div>
             </li>
           ))}
-        </ul>
+        </ol>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/15 pt-6 text-xs text-slate-300">

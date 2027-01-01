@@ -200,21 +200,21 @@ export default function OptimizerPage() {
       {applyMsg && <Alert variant="success">{applyMsg}</Alert>}
 
       {simData && (
-        <div className="flex flex-col justify-between gap-6 rounded-xl bg-[#092645] p-6 text-white sm:flex-row sm:items-center sm:p-7">
+        <div className="flex flex-col justify-between gap-6 rounded-xl border border-[#153B60] bg-[#092645] bg-grid-navy p-6 text-white sm:flex-row sm:items-center sm:p-7">
           <div className="flex items-start gap-4">
             <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#F58220] text-[#092645]">
               <TrendingUp className="h-6 w-6" aria-hidden="true" />
             </span>
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-[#FFA654]">
-                Scenario Simulator · {simData.active_regime.toUpperCase()} Active Regime
+                Scenario Simulator · {(simData.active_regime || 'new').toUpperCase()} Active Regime
               </p>
               <h2 className="mt-1 font-heading text-xl font-bold sm:text-2xl">
                 {hasHypotheticalAdditions
                   ? `Hypothetical tax saving: ${formatINR(simData.savings_under_active_regime)} (Old) / ${formatINR(
                       Math.max(0, simData.baseline.new_regime.total_tax - simData.simulated.new_regime.total_tax),
                     )} (New)`
-                  : `Current best tax: ${formatINR(simData.baseline.recommendation.best_tax)} (${simData.baseline.recommendation.regime.toUpperCase()})`}
+                  : `Current best tax: ${formatINR(simData.baseline?.recommendation?.best_tax ?? 0)} (${(simData.baseline?.recommendation?.regime || 'new').toUpperCase()})`}
               </h2>
               <p className="mt-1 text-sm text-slate-300">
                 Hypothetical entries do NOT modify your filed draft unless you click Confirm &amp; Apply below.
@@ -225,17 +225,17 @@ export default function OptimizerPage() {
           <div className="shrink-0 rounded-lg border border-white/15 bg-[#153B60] px-4 py-3 text-left sm:text-right">
             <span className="block text-[11px] text-slate-300">Simulated Optimal Tax</span>
             <span className="font-heading text-xl font-extrabold tabular-nums">
-              {formatINR(simData.simulated.recommendation.best_tax)}
+              {formatINR(simData.simulated?.recommendation?.best_tax ?? 0)}
             </span>
             <span className="block text-[11px] text-[#FFA654]">
-              {simData.recommended_regime_after_simulation.toUpperCase()} Regime recommended
+              {(simData.recommended_regime_after_simulation || 'new').toUpperCase()} Regime recommended
             </span>
           </div>
         </div>
       )}
 
       {/* Interactive Scenario Controls */}
-      <Card className="p-6 space-y-5">
+      <Card accent="navy" className="space-y-5 p-6">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-4">
           <div>
             <h2 className="font-heading text-lg font-bold text-[#092645]">Interactive Tax-Saving Scenario Simulator</h2>

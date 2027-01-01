@@ -402,10 +402,10 @@ export default function StartFilingWorkflowPage() {
         }
       />
 
-      <Card className="overflow-hidden">
+      <Card accent="navy" className="overflow-hidden">
         <div className="grid xl:grid-cols-12">
           {/* Left Navy Guidance Panel */}
-          <div className="flex flex-col justify-between bg-[#092645] p-5 text-white sm:p-8 xl:col-span-5">
+          <div className="flex flex-col justify-between bg-[#092645] bg-grid-navy p-5 text-white sm:p-8 xl:col-span-5">
             <div className="space-y-6">
               {currentStep === 'pan_input' ? (
                 <>
